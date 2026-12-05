@@ -1,0 +1,38 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="256"
+  height="256"
+  viewBox="0 0 256 256"
+  fill="none"
+  role="img"
+  aria-labelledby="skipad-icon-title skipad-icon-description"
+>
+  <title id="skipad-icon-title">SkipAd</title>
+  <desc id="skipad-icon-description">
+    蓝色圆角方块内是白色播放键与金色向右箭头，底部进度条用金色实心段标出要跳过的区间。
+  </desc>
+  <defs>
+    <linearGradient id="skipad-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2ecbf2" />
+      <stop offset="1" stop-color="#0a6ea8" />
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#skipad-bg)" />
+  <path
+    d="M92 66 L158 122 L92 178 Z"
+    fill="#ffffff"
+    stroke="#ffffff"
+    stroke-width="18"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M180 96 L206 128 L180 160"
+    stroke="#ffc247"
+    stroke-width="18"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none"
+  />
+  <rect x="60" y="198" width="136" height="18" rx="9" fill="#ffffff" opacity="0.32" />
+  <rect x="96" y="198" width="56" height="18" rx="9" fill="#ffc247" />
+</svg>

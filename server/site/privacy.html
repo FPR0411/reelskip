@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="SkipAd 的本地存储、字幕分析、共享缓存与自动上传开关，以及数据保存、许可和反馈方式。"
+    />
+    <meta name="theme-color" content="#f2f7ff" />
+    <link rel="icon" type="image/svg+xml" href="/assets/site-icon.svg?v={{ASSET_VERSION}}" />
+    <link rel="stylesheet" href="/site.css?v={{ASSET_VERSION}}" />
+    <link rel="canonical" href="https://skipad.example.com/privacy.html" />
+    <title>隐私与数据说明 · SkipAd</title>
+  </head>
+  <body>
+    <header class="site-header wrap">
+      <a class="brand" href="/"
+        ><img src="/assets/site-icon.svg?v={{ASSET_VERSION}}" width="34" height="34" alt="" /><span
+          >SkipAd</span
+        ></a
+      >
+      <nav aria-label="主导航">
+        <a href="/#install"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5" /></svg
+          >安装</a
+        >
+        <a href="/#features"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="2" />
+            <rect x="14" y="3" width="7" height="7" rx="2" />
+            <rect x="3" y="14" width="7" height="7" rx="2" />
+            <rect x="14" y="14" width="7" height="7" rx="2" /></svg
+          >功能</a
+        >
+        <a href="/privacy.html" aria-current="page"
+          ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" />
+            <path d="m8 12 3 3 5-6" /></svg
+          >隐私</a
+        >
+      </nav>
+    </header>
+    <main class="privacy-page wrap">
+      <h1>隐私与数据说明</h1>
+      <p class="updated">
+        适用：SkipAd Chrome 扩展 · 本站 ZIP {{VERSION}} · 更新日期：2026 年 12 月 6 日
+      </p>
+      <p>
+        SkipAd 是依据 B站字幕识别商业植入、标记时间轴并辅助跳过的 Chrome
+        扩展。本页说明当前实现中的数据流向、保存方式、用户控制与许可条款。
+      </p>
+      <h2>1. 哪些数据保存在你的浏览器？</h2>
+      <ul>
+        <li>
+          <strong>Key 与设置：</strong>个人 AI 服务 API
+          Key、可选的共享服务令牌与地址、授权状态和行为开关保存在
+          <code>chrome.storage.local</code>。扩展将存储访问范围限制为可信扩展上下文。
+        </li>
+        <li>
+          <strong>视频与识别结果：</strong>视频 BV 号、分
+          P、CID、标题、时长、字幕文本与时间戳、广告区间、证据编号、字幕指纹和模型版本保存在浏览器
+          IndexedDB。记录以紧凑结构保存，只保留定位与跳过所需的字段。
+        </li>
+        <li>
+          <strong>任务与运行记录：</strong
+          >分析状态、参考用量与费用、耗时、缓存命中情况和错误信息用于展示与排查；近期事件记录上限为
+          200 条。
+        </li>
+        <li>
+          <strong>字幕缓存：</strong>抓取到的字幕与转写结果按保留天数自动清理，默认保留 7
+          天，可在设置中调整；广告标记记录不会被自动清理。
+        </li>
+      </ul>
+      <p>
+        本地语音转写启用后，SenseVoiceSmall INT8 模型按需下载并保存到
+        CacheStorage，占用扩展存储空间。下载前核对固定模型
+        SHA-256。音轨在浏览器内解码和转写，任务结束后释放运行
+        Worker；转写字幕作为后续广告分析的输入。
+      </p>
+      <p>
+        本机存储的保护依赖浏览器、电脑账号与设备安全措施。可在设置中清除个人 Key
+        和本地缓存，也可以逐条删除标记或导出记录。
+      </p>
+      <h2>2. 数据会发送给哪些服务？</h2>
+      <ul>
+        <li>
+          <strong>B站：</strong>扩展请求当前视频信息和可用字幕，字幕 CDN
+          提供字幕文件；本地转写时还会请求当前播放权限对应的音轨。B站 API
+          请求按浏览器规则沿用已有登录态。
+        </li>
+        <li>
+          <strong>语音模型下载：</strong>可在设置页提前下载，或在首次本地转写时从本站
+          skipad.example.com 下载固定的 SenseVoiceSmall INT8 快照，约 239MB。也可选择 HF-Mirror
+          镜像或 Hugging Face 原站；所选站点和其 CDN
+          接收必要的网络连接信息。模型下载使用匿名请求，各源文件均校验相同 SHA-256；本站文件由 Nginx
+          直接提供，独立于共享数据提交限流。语音 JS 与 WASM 随安装包分发，音频在本机处理。
+        </li>
+        <li>
+          <strong>AI 服务：</strong>配置个人 Key
+          并确认授权后，分析会将标题、编号字幕和识别指令发送到所配置的 API 地址。Key
+          仅用于该请求认证。第三方处理规则与计费以你的账户安排和提供方政策为准。
+        </li>
+        <li>
+          <strong>共享缓存：</strong>默认服务为
+          <code>skipad.example.com</code
+          >。查询发送视频标识、字幕指纹、模型与提示词版本。新分析结果保存到本地后，默认自动上传视频信息和广告标记；当前版本不上传证据句正文，0
+          段广告也属于可共享的有效结果。
+        </li>
+        <li>
+          <strong>转写准确度评估：</strong
+          >提供独立的「上传转写字幕用于准确度评估」开关，默认开启。本地语音转写完成后，按此开关向所配置的共享服务上传视频
+          BV、分 P、CID、标题、时长、完整转写文本及时间戳、字幕指纹、ASR
+          版本与客户端版本。音频继续留在浏览器；API Key 与 B站 Cookie 分别用于各自认证。
+        </li>
+      </ul>
+      <p>
+        共享请求采用字段白名单。API Key 与
+        B站会话分别留在各自的认证链路；自定义共享令牌按服务域名绑定。网络连接本身会向接收方提供 IP
+        等必要的网络信息。
+      </p>
+      <h2>3. 共享服务器保存什么？</h2>
+      <p>
+        服务器使用 SQLite 保存共享标记。按来源 IP 记录提交次数、限流次数和入库次数；IPv6 以 /64
+        网段统计。计数按最近 7 个 UTC 日期滚动清理，每个来源两次放行至少间隔 1000ms。
+      </p>
+      <p>
+        转写字幕独立保存为待核验样本，用于后续准确度统计、问题排查与人工复核，由维护者管理和清理。该接口提供提交回执，公开缓存查询继续返回广告标记。转写提交与广告标记提交共用来源
+        IP 限流；重复的视频、ASR 版本和字幕指纹复用原回执。
+      </p>
+      <p>
+        共享标记持续用于后续缓存查询，维护者可以撤销记录。业务数据库备份、运行错误和基础设施日志按运维需要管理，IP
+        计数的滚动清理范围指业务计数表。本站介绍页仅加载本域资源，并读取公开汇总统计，展示已缓存视频数和缓存广告总时长。统计按视频分
+        P 去重，各取最新有效记录计一次。统计接口仅返回汇总数量，IP、Key
+        及个人播放记录保持各自原有范围。
+      </p>
+      <h2>4. 你可以如何控制？</h2>
+      <ul>
+        <li>在设置中分别调整自动分析、自动跳过、共享查询和自动上传。</li>
+        <li>本地转写默认关闭，可按需开启并调整 CPU 并发；短视频豁免为独立设置区块，分钟数可调。</li>
+        <li>
+          「上传转写字幕用于准确度评估」是独立开关，默认开启；关闭后，后续转写文本按本地流程处理，广告标记共享沿用自己的开关。
+        </li>
+        <li>
+          关闭「分析完成后自动上传到共享缓存」，保留手动上传；关闭「允许上传」总开关，同时停止后续自动与手动提交。
+        </li>
+        <li>
+          可随时清除个人 Key 和清空本地缓存，也可以单条删除标记，或把标记导出为 SRT、CSV、JSON
+          与纯文本。
+        </li>
+        <li>可配置自己的 HTTPS 共享服务地址；数据会依照对应开关发送。</li>
+      </ul>
+      <p>
+        开关调整对后续操作生效，已发出的请求和已共享的记录可由相应服务进一步处理。反馈共享记录问题时，可提供
+        BV 号与相关区间，方便定位。
+      </p>
+      <h2>5. 准确性与反馈</h2>
+      <p>
+        广告判断来自字幕与模型，可能出现遗漏或边界偏差。共享服务的频率和结构校验用于控制提交行为，语义准确性仍依赖识别结果。建议通过试听、撤销和人工核对使用标记。
+      </p>
+      <p>
+        项目以未打包的 Chrome
+        扩展形式分发，问题反馈与复现样本可提交到项目的代码托管仓库；公开反馈请仅提供排查所需的脱敏信息，凭据由你在对应提供方管理。
+      </p>
+      <h2>6. 开源许可与源代码</h2>
+      <p>
+        本项目自身代码以 GNU General Public License v3.0 only 分发，完整条款见随扩展分发的
+        <code>LICENSE</code> 文件，也可在
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noopener noreferrer"
+          >GNU 官方站点</a
+        >查阅。按 GPL-3.0
+        的要求，分发本扩展或其修改版本时，必须同时提供对应的完整源代码，保留同样的许可条款，并标明所做的改动。
+      </p>
+      <p>
+        随包分发的第三方组件（sherpa-onnx、ONNX Runtime、Silero VAD、SenseVoiceSmall
+        权重等）仍适用各自的原始许可，许可原文随包保留在
+        <code>extension/asr/vendor/</code> 目录下。完整清单见项目文档中的第三方依赖说明。
+      </p>
+    </main>
+    <footer class="site-footer wrap">
+      <p>SkipAd</p>
+      <nav aria-label="页脚导航">
+        <a href="/downloads/skipad.zip" download>下载</a><a href="/privacy.html">隐私</a
+        ><a href="/healthz">服务状态</a>
+      </nav>
+    </footer>
+  </body>
+</html>
