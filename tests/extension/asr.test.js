@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { AnalysisService } from "../../extension/lib/service.js";
 import { AppError, validateSettings } from "../../extension/lib/core.js";
-import { ASR_MODEL, exemptVideo } from "../../extension/lib/asr-config.js";
+import { ASR_MODEL, ASR_MODEL_SOURCES, exemptVideo } from "../../extension/lib/asr-config.js";
 import { audioUrl, audioTrack } from "../../extension/lib/audio.js";
 import { LocalDB } from "../../extension/lib/db.js";
 import { IDBFactory } from "fake-indexeddb";
@@ -66,12 +66,14 @@ function fixture(settings = {}) {
 test("ASR defaults, adjustable decimal exemption and strict boundary", () => {
   const settings = validateSettings();
   assert.equal(settings.asrEnabled, false);
-  assert.equal(settings.asrModelSource, "skipad");
+  assert.equal(settings.asrModelSource, "hf-mirror");
   assert.equal(validateSettings({ asrModelSource: "hf-mirror" }).asrModelSource, "hf-mirror");
+  assert.equal(validateSettings({ asrModelSource: "huggingface" }).asrModelSource, "huggingface");
   assert.throws(() => validateSettings({ asrModelSource: "custom-unverified" }));
-  // A renamed project keeps the source id an older build saved, without an error.
-  for (const legacy of ["biliskip", "biliadskip"]) {
-    assert.equal(validateSettings({ asrModelSource: legacy }).asrModelSource, "skipad");
+  // A renamed project keeps the source id an older build saved, without an error. The
+  // retired self-hosted source maps to the default mirror instead of breaking the page.
+  for (const legacy of ["biliskip", "biliadskip", "skipad"]) {
+    assert.equal(validateSettings({ asrModelSource: legacy }).asrModelSource, "hf-mirror");
   }
   assert.equal(validateSettings({ asrEnabled: true }).asrEnabled, true);
   assert.equal(validateSettings({ asrEnabled: false }).asrEnabled, false);
@@ -271,8 +273,14 @@ test("pinned bundled runtime bytes and public model source match reviewed assets
     assert.equal(createHash("sha256").update(bytes).digest("hex"), file.sha256);
   }
   assert.equal(ASR_MODEL.bytes, 239233841);
-  assert.equal(new URL(ASR_MODEL.url).origin, "https://skipad.example.com");
-  assert.match(ASR_MODEL.legacyUrl, /2365baeacb507f821a0c8120fcee3d484dba7a07/);
+  // The model is served by public mirrors only; the project hosts no model files.
+  assert.equal(new URL(ASR_MODEL.url).origin, "https://huggingface.co");
+  assert.match(ASR_MODEL.url, /2365baeacb507f821a0c8120fcee3d484dba7a07/);
+  assert.equal(ASR_MODEL.legacyUrl, undefined);
+  assert.deepEqual(
+    ASR_MODEL_SOURCES.map((source) => source.id),
+    ["hf-mirror", "huggingface"],
+  );
   assert.equal(
     audioUrl("https://cn-test.bilivideo.com/a.m4a"),
     "https://cn-test.bilivideo.com/a.m4a",

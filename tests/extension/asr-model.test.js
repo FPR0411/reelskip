@@ -67,7 +67,7 @@ function fixture() {
   };
 }
 
-test("manual model download uses own host, anonymous nonredirected request and verified cache", async () => {
+test("manual model download uses own host, anonymous request and verified cache", async () => {
   const f = fixture();
   const client = f.client();
   assert.equal((await client.status()).cached, false);
@@ -77,7 +77,7 @@ test("manual model download uses own host, anonymous nonredirected request and v
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].url, f.model.url);
   assert.equal(f.calls[0].options.credentials, "omit");
-  assert.equal(f.calls[0].options.redirect, "error");
+  assert.equal(f.calls[0].options.redirect, "follow");
   assert.equal(progress.at(-1).stage, "ready");
   assert.deepEqual(await client.load(), f.bytes);
   assert.equal(f.calls.length, 1);
@@ -193,12 +193,7 @@ test("each selected source uses the same hash gate and shares one canonical cach
     assert.equal(allowedModelDownload(source.url, source), true);
     assert.equal(allowedModelDownload("https://evil.example/model", source), false);
     assert.equal(allowedModelDownload("https://user@cdn.hf.co/model", source), false);
-    assert.equal(
-      allowedModelDownload("https://us.aws.cdn.hf.co/model", source),
-      source.id !== "skipad",
-    );
-    if (source.id !== "skipad") {
-      assert.equal(new URL(source.url).pathname, new URL(ASR_MODEL.legacyUrl).pathname);
-    }
+    assert.equal(allowedModelDownload("https://us.aws.cdn.hf.co/model", source), true);
+    assert.equal(new URL(source.url).pathname, new URL(ASR_MODEL.url).pathname);
   }
 });

@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseModelOutput, parseAdBlocksOutput } from "../../extension/lib/model-output.js";
-import { context, pipeOutput, jsonOutput, jsonZeroOutput } from "./fixtures.js";
+import {
+  parseModelOutput,
+  parseAdBlocksOutput,
+  parseOutlineOutput,
+} from "../../extension/lib/model-output.js";
+import {
+  context,
+  pipeOutput,
+  jsonOutput,
+  jsonZeroOutput,
+  jsonOutlineOutput,
+  jsonOutlineZeroAds,
+} from "./fixtures.js";
 
 test("production JSON preserves separate ad blocks and exact local subtitle binding", async () => {
   const ctx = await context();
@@ -94,4 +105,46 @@ test("malformed, fabricated, overlong, overlapping and out-of-window results fai
     code: "OUTPUT",
   });
   assert.throws(() => parseModelOutput(ctx, "NONE", { startId: 0, endId: 4 }), { code: "OUTPUT" });
+});
+
+test("outline output keeps sections and ads apart while binding both to local subtitles", async () => {
+  const ctx = await context();
+  const result = parseOutlineOutput(ctx, jsonOutlineOutput);
+  assert.equal(result.sections.length, 2);
+  assert.deepEqual(result.sections[0], {
+    start_id: 1,
+    end_id: 1,
+    start: 0,
+    end: 10,
+    title: "开场说明",
+    summary: "作者交代本期的主题与准备过程。",
+  });
+  assert.equal(result.sections[1].start, 20);
+  assert.deepEqual(result.segments, parseAdBlocksOutput(ctx, jsonOutput).segments);
+  assert.equal(result.explanation.topic, "合成测试视频");
+  const zero = parseOutlineOutput(ctx, jsonOutlineZeroAds);
+  assert.deepEqual(zero.segments, []);
+  assert.equal(zero.sections.length, 1);
+});
+
+test("outline output rejects overlaps, ad leakage and unusable section text", async () => {
+  const ctx = await context();
+  const section = { start: 1, end: 1, title: "标题", summary: "摘要内容" };
+  const ad = { start: 2, end: 3, subject: "品牌", reason: "推广证据", confidence: 0.9 };
+  for (const invalid of [
+    JSON.stringify({ topic: "主题", sections: [], ads: [ad] }),
+    JSON.stringify({ topic: "主题", sections: [section], ads: {} }),
+    JSON.stringify({ topic: "主题", sections: [section], ads: [ad, ad] }),
+    JSON.stringify({ topic: "主题", sections: [{ ...section, start: 2 }], ads: [ad] }),
+    JSON.stringify({ topic: "主题", sections: [{ ...section, end: 3 }], ads: [ad] }),
+    JSON.stringify({ topic: "主题", sections: [section, section], ads: [ad] }),
+    JSON.stringify({ topic: "主题", sections: [{ ...section, title: "" }], ads: [ad] }),
+    JSON.stringify({ topic: "主题", sections: [{ ...section, summary: " " }], ads: [ad] }),
+    JSON.stringify({ topic: "主题", sections: [{ ...section, extra: 1 }], ads: [ad] }),
+    JSON.stringify({ topic: "主题", sections: [{ ...section, start: 99, end: 99 }], ads: [ad] }),
+    JSON.stringify({ topic: 1, sections: [section], ads: [ad] }),
+    "```json\n{}\n```",
+  ]) {
+    assert.throws(() => parseOutlineOutput(ctx, invalid), { code: "OUTPUT" });
+  }
 });

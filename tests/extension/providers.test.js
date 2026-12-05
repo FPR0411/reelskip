@@ -6,7 +6,7 @@ import {
   deepseekRequest,
   isLoopbackBase,
 } from "../../extension/lib/providers.js";
-import { MODEL, PROMPT_VERSION } from "../../extension/lib/constants.js";
+import { MODEL, OUTLINE_PROMPT_VERSION, PROMPT_VERSION } from "../../extension/lib/constants.js";
 import { validateLabels } from "../../extension/lib/core.js";
 import { context, labels, usage, defaults, json, jsonOutput, deferred } from "./fixtures.js";
 
@@ -208,6 +208,98 @@ test("shared lookup accepts only published, versioned, context-bound labels", as
   );
   assert.equal(await miss.lookup(ctx, settings), null);
 });
+test("outline candidates add sections and keep the ad-only payload byte-identical", async () => {
+  const ctx = await context();
+  const value = labels(ctx);
+  const sections = [
+    { start_id: 1, end_id: 1, start: 0, end: 10, title: "开场", summary: "交代主题。" },
+    { start_id: 4, end_id: 4, start: 20, end: 30, title: "正题", summary: "继续讲。" },
+  ];
+  const shared = new SharedClient();
+  const outline = await shared.candidate({
+    key: "outline-key",
+    video: ctx.video,
+    transcript_sha256: ctx.transcript_sha256,
+    model: MODEL,
+    promptVersion: OUTLINE_PROMPT_VERSION,
+    topic: "合成测试视频",
+    sections,
+    labels: value,
+    ...validateLabels(ctx, value),
+  });
+  assert.equal(outline.payload.prompt_version, OUTLINE_PROMPT_VERSION);
+  assert.equal(outline.payload.topic, "合成测试视频");
+  // Sections travel as seconds plus text only: sentence ids and evidence stay local.
+  assert.deepEqual(outline.payload.sections, [
+    { start: 0, end: 10, title: "开场", summary: "交代主题。" },
+    { start: 20, end: 30, title: "正题", summary: "继续讲。" },
+  ]);
+
+  // An ad-only record never gains the two extra keys, so its hash stays stable across
+  // this release and cached submissions keep matching.
+  const plain = await shared.candidate({
+    key: "plain-key",
+    video: ctx.video,
+    transcript_sha256: ctx.transcript_sha256,
+    model: MODEL,
+    promptVersion: PROMPT_VERSION,
+    sections: [],
+    topic: "",
+    labels: value,
+    ...validateLabels(ctx, value),
+  });
+  assert.equal(Object.hasOwn(plain.payload, "sections"), false);
+  assert.equal(Object.hasOwn(plain.payload, "topic"), false);
+  assert.notEqual(plain.id, outline.id);
+});
+
+test("outline lookups ask for their own prompt version and keep the sections", async () => {
+  const ctx = await context();
+  const sections = [{ start: 0, end: 10, title: "开场", summary: "交代主题。" }];
+  const settings = {
+    ...defaults,
+    sharedRead: true,
+    sharedBaseUrl: "https://cache.example.com",
+  };
+  const payload = {
+    schema_version: 1,
+    status: "published",
+    model: MODEL,
+    prompt_version: OUTLINE_PROMPT_VERSION,
+    topic: "合成测试视频",
+    sections,
+    labels: labels(ctx),
+  };
+  const shared = new SharedClient(
+    async (url) => {
+      assert.equal(new URL(url).searchParams.get("prompt_version"), OUTLINE_PROMPT_VERSION);
+      return json(payload);
+    },
+    async () => true,
+  );
+  const result = await shared.lookupOutline(ctx, settings, OUTLINE_PROMPT_VERSION);
+  assert.equal(result.topic, "合成测试视频");
+  assert.deepEqual(result.sections, sections);
+  // lookup() keeps its old contract: labels only, ad-only version.
+  const adOnly = new SharedClient(
+    async (url) => {
+      assert.equal(new URL(url).searchParams.get("prompt_version"), PROMPT_VERSION);
+      return json({ ...payload, prompt_version: PROMPT_VERSION });
+    },
+    async () => true,
+  );
+  assert.deepEqual(await adOnly.lookup(ctx, settings), labels(ctx));
+
+  // A response labelled with the ad-only version is refused rather than mixed in.
+  const stale = new SharedClient(
+    async () => json({ ...payload, prompt_version: PROMPT_VERSION }),
+    async () => true,
+  );
+  await assert.rejects(stale.lookupOutline(ctx, settings, OUTLINE_PROMPT_VERSION), {
+    code: "SHARED_SCHEMA",
+  });
+});
+
 test("candidate payload is an explicit projection and stable idempotency key", async () => {
   const ctx = await context();
   const value = labels(ctx);

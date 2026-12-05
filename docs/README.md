@@ -13,6 +13,7 @@
 - [模型输入输出精简方案与决策](compact-prompt-plan.md)
 - [本地语音识别接入设计](local-asr-integration.md)
 - [本地ASR试用说明](asr-trial.md)
+- [0.1.4 beta更新日志](releases/0.1.4.md)
 - [0.1.9更新日志](releases/0.1.9.md)
 - [0.1.10更新日志](releases/0.1.10.md)
 - [语音模型自有域名与提前下载验收](testing/model-download-2026-10-01.md)
@@ -25,7 +26,7 @@
 
 - [图标与自动保存UI预览](testing/ui-preview-2026-10-03.md)：保持版本号的本地预览，播放器右侧面板、自动保存、开关和全屏回归。
 
-- [0.1.9发布验收](testing/release-0.1.9-2026-10-02.md)：MC／航母真实页面与API、Edge免Key演示、转写上传和缓存分页。
+- [0.1.9发布验收](testing/release-0.1.9-2026-10-02.md)：MC／航母真实页面与API、Edge免Key演示、本地转写和缓存分页。
 
 - [1000视频随机抽样与8路字幕采集](testing/community-batch-1000-2026-10-02.md)：336个哈希桶、1000个不同BV、542份有效字幕；字幕阶段约65秒。
 - [社区哈希桶抽样与模型对照](testing/community-intake-2026-10-02.md)：10个随机桶、30个候选视频、5份字幕与当前提示词实测，靶场扩充至93条。

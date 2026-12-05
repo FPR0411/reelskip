@@ -52,7 +52,7 @@ README徽章使用以下公开只读接口，统计口径与`/v1/stats`一致，
 路径采用固定白名单；GET携带查询参数返回400，POST返回405，未知统计项返回404。徽章读取复用现有聚合缓存，提交限流计数保持原值。
 
 ```http
-GET /v1/segments?bvid=BV1pFUDBKE8X&page=1&cid=34253507696&transcript_sha256=<sha256>&model=deepseek-flash&prompt_version=ad-cues-v6-json
+GET /v1/segments?bvid=BV1pFUDBKE8X&page=1&cid=34253507696&transcript_sha256=<sha256>&model=deepseek-flash&prompt_version=ad-cues-v7-json
 Accept: application/json
 Authorization: Bearer <独立共享服务令牌，可选>
 ```
@@ -64,7 +64,7 @@ Authorization: Bearer <独立共享服务令牌，可选>
   "schema_version": 1,
   "status": "published",
   "model": "deepseek-flash",
-  "prompt_version": "ad-cues-v6-json",
+  "prompt_version": "ad-cues-v7-json",
   "labels": {
     "video_key": "BV1pFUDBKE8X:p1:34253507696",
     "transcript_sha256": "<完整64位sha256>",
@@ -85,9 +85,10 @@ Authorization: Bearer <独立共享服务令牌，可选>
 
 客户端重新核对完整视频/字幕绑定、模型/提示词版本、发布状态、句编号、证据与区间重叠。秒数来自当前字幕的重新映射。有效记录进入本机 IndexedDB；命中本地缓存后跳过共享查询。
 
-`0.1.9`客户端使用`ad-cues-v6-json`，线上后端保留v1–v5并新增v6，缓存按版本独立。
-模型采用仅广告JSON v2输出，共享API继续使用绑定完整身份的内部JSON标签。v3–v6允许空证据列表。
-2026-10-02新增独立`transcripts`表用于转写准确度评估，广告记录保留原结构和查询行为。
+`0.1.4`客户端使用`ad-cues-v7-json`（仅广告）或`outline-v1-json`（分段提纲），服务端保留v1–v7并按版本独立存储。
+模型采用仅广告JSON v2输出，共享API继续使用绑定完整身份的内部JSON标签。v3及以后允许空证据列表。
+
+快路径 `GET /v1/segments-by-video?bvid=&page=` 的返回体在原有字段之外可能带 `sections`（同样是 `start`/`end`/`title`/`summary` 四字段），仅广告记录该字段为空数组。
 
 ## 上传候选
 
@@ -111,6 +112,8 @@ Authorization: Bearer <独立共享服务令牌，可选>
 | `labels`                  | 与查询返回的 labels 相同字段集合                                          |
 | `segments`                | `start_id/end_id/start/end/brand/confidence/reason/evidence_ids/evidence` |
 | `evidence`                | 每段最多 10 句，每句仅 `id/from/to/content`，文本最多 500 字符            |
+| `topic`                   | 视频主题，最多 4000 字符（仅 `outline-v1-json`）                          |
+| `sections`                | 分段提纲数组，每项仅 `start/end/title/summary`（仅 `outline-v1-json`）    |
 
 回执：
 
@@ -122,26 +125,13 @@ Authorization: Bearer <独立共享服务令牌，可选>
 
 本地 outbox 按「目标 origin + payload 哈希」区分回执。切换共享服务域名后，同一标记会向新服务独立提交；切回原服务时可复用原有回执。HTTP `Idempotency-Key` 始终为请求体哈希。
 
-## 上传本地转写字幕
+### 分段提纲版本（outline-v1-json）
 
-`POST /v1/transcripts`使用JSON和相同的可选共享令牌，请求上限512KiB。
-`Idempotency-Key`为完整请求体canonical JSON的SHA-256。请求字段：
+打开「分段总结」后，同一次请求同时返回分段提纲与广告区间，候选以独立提示词版本 `outline-v1-json` 提交。该版本在原有 7 个顶层字段之外额外携带 `topic` 与 `sections`。
 
-| 字段                | 内容                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------- |
-| `schema_version`    | `1`                                                                                                  |
-| `video`             | `bvid/page/cid/duration/title/part`，视频时长最多3600秒                                              |
-| `asr_version`       | `sensevoice-int8-1.12.20-vad-04-12-cues-v2`                                                          |
-| `client_version`    | 如`0.1.9`                                                                                            |
-| `transcript_sha256` | 下方算法定义的`{video,cues}`指纹                                                                     |
-| `cues`              | 完整的`{id,from,to,content}`数组，ID从1连续递增，时间按毫秒规范化；最多10000句、序列化最多120000字符 |
+`sections` 每项只有 `start`/`end`/`title`/`summary` 四个字段，`start`、`end` 是秒，不带句编号。最多 100 条且允许 0 条；`title` 最多 200 字符、`summary` 最多 2000 字符，全部段落文本累计不超过 24000 字符。时间段按顺序递增、互不重叠且不越过视频时长，并且不得与同一请求内的广告区间相交——广告已由 `segments` 单独表达，重叠会让播放器把同一段渲染两次。
 
-服务端重新计算字幕指纹，按视频／ASR版本／字幕指纹去重；首次201、重复200，回执为
-`{"schema_version":1,"status":"accepted","submission_id":"..."}`。
-数据以`unreviewed`保存于独立表，供维护者后续评估。`GET /v1/transcripts`返回405，公开统计保持原来的广告汇总口径。
-本接口与广告候选提交共用每IP每1000ms一次的限流；超出返回429和`Retry-After`。
-客户端提交队列在上次响应后至少间隔1000ms，以兼容连续的转写／广告上传。失败保留本地结果与错误回执。
-转写上传使用独立的`asrUpload`设置，默认开启，发送前再次核对开关和目标域名；普通字幕及缓存读取沿用既有流程。
+`ad-cues-*` 版本不带 `topic` 与 `sections`，字段集合与旧版完全一致，请求体哈希保持不变，因此历史记录无需迁移。服务端只做结构校验与准入，不做语义复核。
 
 ## 指纹算法
 

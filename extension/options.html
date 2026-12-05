@@ -12,7 +12,7 @@
       <aside class="settings-sidebar">
         <div class="sidebar-brand">
           <img src="icons/icon.svg" width="40" height="40" alt="" />
-          <div><strong>SkipAd</strong><span>v0.3.3 · Chrome 扩展</span></div>
+          <div><strong>SkipAd</strong><span>v0.1.4 beta · Chrome 扩展</span></div>
         </div>
         <p class="navigation-title">偏好设置</p>
         <nav id="settings-nav" aria-label="设置分区">
@@ -174,14 +174,6 @@
               /><span>本地语音转写</span>
             </h2>
             <label class="check"
-              ><input type="checkbox" role="switch" id="asr-upload" /><span
-                >上传转写字幕用于准确度评估</span
-              ></label
-            >
-            <p class="hint">
-              转写完成后，向共享服务上传视频信息、完整转写文本及时间戳、字幕指纹与模型版本。音频在本机处理。此开关独立于广告标记上传，免Key缓存模式同样遵循此设置，可随时关闭。
-            </p>
-            <label class="check"
               ><input type="checkbox" role="switch" id="asr-enabled" /><span
                 >字幕不可用时启用本地语音转写</span
               ></label
@@ -200,12 +192,11 @@
             </p>
             <label for="model-source">模型下载源</label>
             <select id="model-source">
-              <option value="skipad">SkipAd 本站</option>
-              <option value="hf-mirror">HF-Mirror 镜像</option>
+              <option value="hf-mirror" selected>HF-Mirror 镜像</option>
               <option value="huggingface">Hugging Face 原站</option>
             </select>
             <p class="hint">
-              各下载源提供相同模型，下载后统一校验文件大小和SHA-256。第三方源在使用时申请相应域名权限。可先下载到本机缓存，再按需开启转写；下载时保持设置页打开。
+              两个下载源提供同一份模型快照，下载后统一校验文件大小和SHA-256。首次下载时会申请对应域名权限。可先下载到本机缓存，再按需开启转写；下载时保持设置页打开。
             </p>
             <p id="model-status" class="hint" role="status">正在检查模型缓存…</p>
             <progress
@@ -309,6 +300,18 @@
               ></label
             >
             <label class="check"
+              ><input type="checkbox" role="switch" id="outline-enabled" /><span
+                >分段总结整段视频（关闭时只识别广告）</span
+              ></label
+            >
+            <p class="hint">
+              打开后每段视频会额外生成「这一段在讲什么」的分段提纲，广告区间单独列出并照旧自动跳过。提纲与广告标记一样可以存入共享缓存，供他人直接复用。
+            </p>
+            <p class="hint">
+              <strong>请谨慎开启：</strong>输出变长后模型处理时间会显著增加，容易接近单次请求的 2 分
+              30 秒上限，并可能带来更多额外扣费。只想跳过广告时保持关闭即可。
+            </p>
+            <label class="check"
               ><input type="checkbox" role="switch" id="danmaku-skip" /><span
                 >识别弹幕「空降」报点并显示跳转提示</span
               ></label
@@ -385,7 +388,9 @@
               ></label
             >
             <p class="hint">
-              本地缓存优先；工具栏弹窗中的「读取线上缓存」可主动刷新。自动与手动上传均包含视频信息、广告区间和证据编号。关闭自动上传后，可使用弹窗按钮手动提交。上传失败时保留本地标记，可手动重试。服务记录提交
+              高效的云端缓存是由你我的积累一起构成的，感谢您开启此开关。仅上传由您的 AI
+              分析得到的时间戳等非敏感信息——视频 BV
+              号与分P、广告与分段起止时间、分段标题与摘要，以及用于排查问题的分析模型名称与置信度，不会上传任何您的个人数据。自动与手动上传遵循同一份内容清单。关闭自动上传后，可使用弹窗按钮手动提交；上传失败时保留本地标记，可手动重试。服务记录提交
               IP 及次数，逻辑保留最近 7 个 UTC 日期，每个 IP 每秒最多提交一次。
             </p>
           </section>
@@ -460,7 +465,7 @@
               />项目主页</a
             >
           </nav>
-          仅供个人视频体验辅助。广告判断会有误差，欢迎使用试听和撤销核对。
+          本项目仅供学习交流使用，请勿用于商业用途。广告判断会有误差，欢迎使用试听和撤销核对。
         </footer>
       </div>
     </main>

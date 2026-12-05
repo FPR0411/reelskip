@@ -2,7 +2,25 @@ globalThis.SkipAdContent = function startContent(transport) {
   "use strict";
   const { request, subscribe, hostId } = transport;
   const P = globalThis.SkipAdPlayer;
-  const timeline = new globalThis.SkipAdTimeline();
+  const timeline = new globalThis.SkipAdTimeline(undefined, {
+    // A section tick on the progress bar jumps to that chapter. It is a plain
+    // seek, so no ad is recorded as skipped and auto-skip keeps working.
+    onSection(index) {
+      try {
+        control({
+          action: "outline-jump",
+          index,
+          route: ref?.route,
+          // The tick belongs to the record currently drawn on the bar, so it
+          // passes the same token the popup would; a stale tick is rejected.
+          recordToken: snapshot().recordToken,
+        });
+      } catch {
+        // A stale tick (video switched, task busy) must not throw inside a DOM
+        // event handler; the next render redraws the real state.
+      }
+    },
+  });
   const abort = new AbortController();
   const observers = new Set();
   let ref = null;
@@ -411,7 +429,9 @@ globalThis.SkipAdContent = function startContent(transport) {
     const markerSegments = markerRecord
       ? markerRecord.segments.filter((item, index) => !ignored.has(index))
       : [];
-    timeline.sync(markerRecord, video, markerSegments);
+    // Outline mode also draws one tick per section start, so the progress bar
+    // doubles as a chapter list the user can click.
+    timeline.sync(markerRecord, video, markerSegments, markerRecord?.sections || []);
     if (state.metrics) {
       host.dataset.apiCalls = String(state.metrics.apiCalls);
       host.dataset.cacheHits = String(state.metrics.cacheHits);
@@ -475,19 +495,30 @@ globalThis.SkipAdContent = function startContent(transport) {
     if (loading || analyzing || uploading) {
       fail("BUSY", "当前任务正在进行，请稍后操作。");
     }
-    if (state.exempt && ["analyze", "skip", "preview", "jump", "upload"].includes(data.action)) {
+    if (
+      state.exempt &&
+      ["analyze", "skip", "preview", "jump", "outline-jump", "upload"].includes(data.action)
+    ) {
       fail("EXEMPT", "当前视频已按时长豁免，可在设置中调整分钟数。");
     }
-    if (state.filtered && ["analyze", "skip", "preview", "jump", "upload"].includes(data.action)) {
+    if (
+      state.filtered &&
+      ["analyze", "skip", "preview", "jump", "outline-jump", "upload"].includes(data.action)
+    ) {
       fail("FILTERED", "当前视频已按名单过滤，可在设置中调整过滤名单。");
     }
     if (
-      ["analyze", "skip", "undo", "preview", "jump", "upload", "edit"].includes(data.action) &&
+      ["analyze", "skip", "undo", "preview", "jump", "outline-jump", "upload", "edit"].includes(
+        data.action,
+      ) &&
       data.recordToken !== snapshot().recordToken
     ) {
       fail("CACHE", "广告标记已更新，请等待弹窗更新后重试。");
     }
-    if (["skip", "undo", "preview", "jump"].includes(data.action) && (!valid() || video.seeking)) {
+    if (
+      ["skip", "undo", "preview", "jump", "outline-jump"].includes(data.action) &&
+      (!valid() || video.seeking)
+    ) {
       fail("PLAYER", "请等待当前视频媒体就绪。");
     }
     switch (data.action) {
@@ -535,6 +566,18 @@ globalThis.SkipAdContent = function startContent(transport) {
           host.dataset.lastAction = "preview";
           render();
         }
+        break;
+      }
+      case "outline-jump": {
+        // Jump to the start of an outline section. It is a plain seek, so no ad is
+        // marked as skipped and auto-skip keeps working from the new position.
+        const section = state.record?.sections?.[data.index];
+        if (!section) {
+          fail("MESSAGE", "分段提纲编号异常。");
+        }
+        seekTo(Math.max(0, section.start), "outline");
+        host.dataset.lastAction = "outline";
+        render();
         break;
       }
       case "upload":

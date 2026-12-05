@@ -23,7 +23,21 @@ test("manifest, package metadata and settings UI share the release version", asy
   assert.equal(lock.version, BUILD_VERSION);
   assert.equal(lock.packages[""].version, BUILD_VERSION);
   const html = await readFile(new URL("../extension/options.html", import.meta.url), "utf8");
-  assert.ok(html.includes(`v${BUILD_VERSION} · Chrome 扩展`));
+  assert.ok(html.includes(`v${BUILD_VERSION} beta · Chrome 扩展`));
+  assert.equal(manifest.version_name, `${BUILD_VERSION} beta`);
+});
+
+test("the beta release states the study-only scope on every surface a user sees", async () => {
+  const read = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
+  const manifest = JSON.parse(await read("extension/manifest.json"));
+  assert.match(manifest.description, /仅供学习交流使用/);
+  assert.match(await read("extension/options.html"), /仅供学习交流使用/);
+  assert.match(await read("README.md"), /仅供学习交流使用/);
+  for (const page of ["server/site/index.html", "server/site/privacy.html"]) {
+    const html = await read(page);
+    const footer = html.slice(html.indexOf("<footer"));
+    assert.match(footer, /本项目仅供学习交流使用，请勿用于商业用途。/, page);
+  }
 });
 
 test("extension and website icons reproduce the approved SVG", async () => {

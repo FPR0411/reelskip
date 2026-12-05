@@ -1,34 +1,35 @@
 export const ASR_VERSION = "sensevoice-int8-1.12.20-vad-04-12-cues-v2";
 export const ASR_MODEL = Object.freeze({
-  url: "https://skipad.example.com/models/sensevoice-small-int8/c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51.onnx",
-  // Read-only key for migrating a previously downloaded browser cache.
-  legacyUrl:
-    "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx",
+  // Canonical upstream snapshot. Every download source serves this exact file, so the URL
+  // doubles as the CacheStorage key: one entry no matter which mirror produced the bytes.
+  url: "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx",
   bytes: 239233841,
   sha256: "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
 });
 export const ASR_MAX_AUDIO_BYTES = 64 * 1024 * 1024;
 export const ASR_MODEL_SOURCES = Object.freeze([
-  { id: "skipad", label: "SkipAd 本站", url: ASR_MODEL.url, origins: [] },
   {
     id: "hf-mirror",
     label: "HF-Mirror 镜像",
-    url: ASR_MODEL.legacyUrl.replace("https://huggingface.co/", "https://hf-mirror.com/"),
+    url: ASR_MODEL.url.replace("https://huggingface.co/", "https://hf-mirror.com/"),
     origins: ["https://hf-mirror.com/*", "https://*.hf.co/*", "https://*.huggingface.co/*"],
   },
   {
     id: "huggingface",
     label: "Hugging Face 原站",
-    url: ASR_MODEL.legacyUrl,
+    url: ASR_MODEL.url,
     origins: ["https://huggingface.co/*", "https://*.hf.co/*", "https://*.huggingface.co/*"],
   },
 ]);
 // The project was renamed twice, so a browser that upgraded keeps the source id it
 // saved earlier. Map those forward before validating: an unknown id must still fail,
 // but a renamed one has to keep working instead of breaking the whole settings page.
+// `skipad` used to be a separate download source served by the project itself; that
+// source is gone, so its saved id now resolves to the default mirror.
 const LEGACY_MODEL_SOURCE_IDS = Object.freeze({
-  biliskip: "skipad",
-  biliadskip: "skipad",
+  biliskip: "hf-mirror",
+  biliadskip: "hf-mirror",
+  skipad: "hf-mirror",
 });
 export function canonicalModelSourceId(id) {
   return LEGACY_MODEL_SOURCE_IDS[id] ?? id;
@@ -46,10 +47,7 @@ export function allowedModelDownload(value, source) {
     if (url.href === source.url) {
       return true;
     }
-    return (
-      source.id !== "skipad" &&
-      (url.hostname.endsWith(".hf.co") || url.hostname.endsWith(".huggingface.co"))
-    );
+    return url.hostname.endsWith(".hf.co") || url.hostname.endsWith(".huggingface.co");
   } catch {
     return false;
   }

@@ -25,6 +25,18 @@ assert.ok(rootLicense.equals(extensionLicense), "extension/LICENSE must match th
 const licenseText = rootLicense.toString("utf8");
 assert.match(licenseText, /GNU GENERAL PUBLIC LICENSE/);
 assert.match(licenseText, /Version 3, 29 June 2007/);
+// The project is a GPL-3.0 derivative of an MIT-licensed project, so the
+// upstream copyright notice and permission text must ship with every copy.
+const rootUpstream = await readFile(fileURLToPath(new URL("../LICENSE-UPSTREAM", import.meta.url)));
+const extensionUpstream = await readFile(path.join(root, "LICENSE-UPSTREAM"));
+assert.ok(
+  rootUpstream.equals(extensionUpstream),
+  "extension/LICENSE-UPSTREAM must match the root LICENSE-UPSTREAM",
+);
+const upstreamText = rootUpstream.toString("utf8");
+assert.match(upstreamText, /^MIT License\n/);
+assert.match(upstreamText, /Copyright \(c\) 2026 bakapiano/);
+assert.match(upstreamText, /THE SOFTWARE IS PROVIDED "AS IS"/);
 const manifest = JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8"));
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.background.type, "module");

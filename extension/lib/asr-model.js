@@ -20,6 +20,12 @@ export class AsrModelCache {
     this.locks = locks;
     this.model = model;
   }
+  // Keys that may hold the reviewed bytes. Production pins one URL for every download
+  // source, so the list is a single entry; tests may inject a model that also carries the
+  // older mirror URL, which stays readable so those entries migrate instead of re-downloading.
+  cacheKeys() {
+    return [this.model.url, this.model.legacyUrl].filter(Boolean);
+  }
   // Look for the reviewed model in the current bucket first, then in the buckets used
   // before the renames. A legacy hit keeps its bucket so `read()` can clean it up.
   async legacyCache(name) {
@@ -34,7 +40,7 @@ export class AsrModelCache {
     }
   }
   async cachedResponse(cache) {
-    for (const key of [this.model.url, this.model.legacyUrl].filter(Boolean)) {
+    for (const key of this.cacheKeys()) {
       const response = await cache.match(key);
       if (response) {
         return { response, key, cache };
@@ -45,7 +51,7 @@ export class AsrModelCache {
       if (!legacy) {
         continue;
       }
-      for (const key of [this.model.url, this.model.legacyUrl].filter(Boolean)) {
+      for (const key of this.cacheKeys()) {
         const response = await legacy.match(key);
         if (response) {
           return { response, key, cache: legacy };
@@ -60,7 +66,7 @@ export class AsrModelCache {
     const { response } = await this.cachedResponse(cache);
     return { cached: Boolean(response), bytes: this.model.bytes };
   }
-  async load(progress = () => {}, signal, sourceId = "skipad") {
+  async load(progress = () => {}, signal, sourceId = "hf-mirror") {
     assert(this.storage, "ASR_STORAGE", "浏览器模型缓存暂不可用，请检查站点存储设置。");
     assert(this.locks?.request, "ASR_LOCK", "请使用具备Web Locks的现代浏览器管理模型缓存。");
     signal?.throwIfAborted();
@@ -122,7 +128,7 @@ export class AsrModelCache {
     if (!response) {
       response = await this.fetcher(source.url, {
         credentials: "omit",
-        redirect: source.id === "skipad" ? "error" : "follow",
+        redirect: "follow",
         modelSource: source.id,
         signal,
         onDownloadProgress: downloadProgress,

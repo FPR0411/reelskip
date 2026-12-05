@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { AnalysisService } from "../../extension/lib/service.js";
 import { SharedClient } from "../../extension/lib/providers.js";
 import { AppError, cacheKey } from "../../extension/lib/core.js";
-import { MODEL, PROMPT_VERSION } from "../../extension/lib/constants.js";
+import { MODEL, OUTLINE_PROMPT_VERSION, PROMPT_VERSION } from "../../extension/lib/constants.js";
 import { context, labels, ref, defaults, database, deferred, json } from "./fixtures.js";
 
 async function fixture(overrides = {}) {
@@ -798,4 +798,85 @@ test("transcript returns cached cues and analysis persists the model topic", asy
   assert.ok(data, "transcript available after load");
   assert.equal(data.cues.length, f.ctx.cues.length);
   assert.equal(data.source, f.ctx.source);
+});
+
+test("outline mode stores sections locally under its own cache identity", async (t) => {
+  const ctx = await context();
+  const sections = [
+    { start_id: 1, end_id: 1, start: 0, end: 10, title: "开场", summary: "交代主题。" },
+    { start_id: 4, end_id: 4, start: 20, end: 30, title: "正题", summary: "继续讲。" },
+  ];
+  let received = null;
+  const settings = { ...defaults, outlineEnabled: true };
+  const f = await fixture({
+    settings: async () => settings,
+    model: {
+      analyze: async (_context, _key, options) => {
+        received = options;
+        return { labels: labels(ctx), sections, usage: { promptTokens: 2000 }, elapsedMs: 5 };
+      },
+    },
+  });
+  t.after(async () => (await f.db.open()).close());
+
+  const created = await f.service.analyze(ref);
+  assert.equal(received.outline, true, "outline mode reaches the model client");
+  assert.equal(created.record.promptVersion, OUTLINE_PROMPT_VERSION);
+  assert.equal(created.record.sections.length, 2);
+  assert.equal(created.record.sections[0].title, "开场");
+  assert.equal(created.record.key, cacheKey(ctx, MODEL, OUTLINE_PROMPT_VERSION));
+  assert.match(created.job.message, /已生成 2 段提纲/);
+
+  // The same video in ad-only mode keeps a separate record instead of overwriting the outline.
+  const adOnly = await fixture({ settings: async () => ({ ...defaults, outlineEnabled: false }) });
+  t.after(async () => (await adOnly.db.open()).close());
+  const plain = await adOnly.service.analyze(ref);
+  assert.equal(plain.record.promptVersion, PROMPT_VERSION);
+  assert.deepEqual(plain.record.sections, []);
+  assert.notEqual(plain.record.key, created.record.key);
+});
+
+test("outline records upload their sections next to the ad labels", async (t) => {
+  const ctx = await context();
+  const sections = [
+    { start_id: 1, end_id: 1, start: 0, end: 10, title: "开场", summary: "交代主题。" },
+    { start_id: 4, end_id: 4, start: 20, end: 30, title: "正题", summary: "继续讲。" },
+  ];
+  const f = await uploadFixture({
+    settings: async () => ({
+      ...defaults,
+      outlineEnabled: true,
+      sharedUpload: true,
+      autoUpload: true,
+    }),
+    model: {
+      analyze: async () => ({
+        labels: labels(ctx),
+        sections,
+        topic: "合成测试视频",
+        usage: { promptTokens: 2000 },
+        elapsedMs: 5,
+      }),
+    },
+  });
+  t.after(async () => (await f.db.open()).close());
+  const created = await f.service.analyze(ref);
+  // The outline travels through the same shared path as ad-only records.
+  assert.equal(f.requests.length, 1);
+  const payload = JSON.parse(f.requests[0].init.body);
+  assert.equal(payload.prompt_version, OUTLINE_PROMPT_VERSION);
+  assert.equal(payload.topic, "合成测试视频");
+  assert.deepEqual(payload.sections, [
+    { start: 0, end: 10, title: "开场", summary: "交代主题。" },
+    { start: 20, end: 30, title: "正题", summary: "继续讲。" },
+  ]);
+  assert.equal(payload.segments.length, created.record.segments.length);
+  // Ad-only payloads keep their previous shape: no topic, no sections keys.
+  const adOnly = await uploadFixture();
+  t.after(async () => (await adOnly.db.open()).close());
+  await adOnly.service.analyze(ref);
+  const plain = JSON.parse(adOnly.requests[0].init.body);
+  assert.equal(Object.hasOwn(plain, "sections"), false);
+  assert.equal(Object.hasOwn(plain, "topic"), false);
+  assert.equal(plain.prompt_version, PROMPT_VERSION);
 });

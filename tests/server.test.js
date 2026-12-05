@@ -9,7 +9,12 @@ import { createCacheServer, MAX_BODY_BYTES } from "../server/app.js";
 import { clientIp, normalizeIp, readConfig } from "../server/config.js";
 import { CacheStore } from "../server/store.js";
 import { statsBadge } from "../server/badges.js";
-import { HttpError, payloadHash, validateCandidate } from "../server/validation.js";
+import {
+  HttpError,
+  OUTLINE_PROMPT_VERSION,
+  payloadHash,
+  validateCandidate,
+} from "../server/validation.js";
 import { SharedClient } from "../extension/lib/providers.js";
 import { validateLabels } from "../extension/lib/core.js";
 import { MODEL, PROMPT_VERSION } from "../extension/lib/constants.js";
@@ -36,6 +41,28 @@ async function candidate() {
     promptVersion: PROMPT_VERSION,
     labels: value,
     ...validateLabels(ctx, value),
+  });
+  return { ctx, ...result };
+}
+
+// Outline candidates carry the whole-video sections next to the ad labels, so the
+// server can serve a by-video outline without ever storing the transcript.
+async function outlineCandidate() {
+  const ctx = await context();
+  const value = labels(ctx);
+  const result = await new SharedClient().candidate({
+    key: "test-outline",
+    video: ctx.video,
+    transcript_sha256: ctx.transcript_sha256,
+    model: MODEL,
+    promptVersion: OUTLINE_PROMPT_VERSION,
+    labels: value,
+    ...validateLabels(ctx, value),
+    topic: "合成测试视频",
+    sections: [
+      { start_id: 1, end_id: 1, start: 0, end: 10, title: "开场", summary: "交代主题。" },
+      { start_id: 4, end_id: 4, start: 20, end: 30, title: "正题", summary: "继续讲。" },
+    ],
   });
   return { ctx, ...result };
 }
@@ -374,6 +401,109 @@ test("v5 zero-ad records round trip, remain version-isolated and preserve idempo
   assert.equal(stats.cached_records, 1);
   assert.equal(stats.cached_videos, 1);
   assert.equal(stats.saved_seconds, 0);
+});
+
+test("outline records round trip with their sections and stay isolated from ad-only versions", async (t) => {
+  const app = await fixture(t);
+  const item = await outlineCandidate();
+  assert.equal(item.payload.prompt_version, OUTLINE_PROMPT_VERSION);
+  assert.equal((await app.post(item.payload)).status, 201);
+
+  const params = query(item.ctx);
+  params.set("prompt_version", OUTLINE_PROMPT_VERSION);
+  const response = await fetch(`${app.origin}/v1/segments?${params}`);
+  assert.equal(response.status, 200);
+  const stored = await response.json();
+  assert.equal(stored.prompt_version, OUTLINE_PROMPT_VERSION);
+  assert.equal(stored.topic, "合成测试视频");
+  assert.deepEqual(
+    stored.sections.map((section) => section.title),
+    ["开场", "正题"],
+  );
+  assert.deepEqual(validateLabels(item.ctx, stored.labels).segments.length, 1);
+
+  // The same cache identity under the ad-only prompt version stays empty: the two
+  // modes never overwrite each other.
+  params.set("prompt_version", PROMPT_VERSION);
+  assert.equal((await fetch(`${app.origin}/v1/segments?${params}`)).status, 404);
+
+  // The by-video fast path serves the outline without the transcript.
+  const fast = await fetch(
+    `${app.origin}/v1/segments-by-video?bvid=${item.ctx.video.bvid}&page=${item.ctx.video.page}`,
+  );
+  assert.equal(fast.status, 200);
+  const quick = await fast.json();
+  assert.deepEqual(
+    quick.sections.map((section) => [section.start, section.end, section.title]),
+    [
+      [0, 10, "开场"],
+      [20, 30, "正题"],
+    ],
+  );
+  assert.equal(quick.topic, "合成测试视频");
+});
+
+test("outline candidates are validated as sections plus ads before they reach the cache", async (t) => {
+  const app = await fixture(t);
+  const item = await outlineCandidate();
+  const reject = (mutate) => {
+    const payload = structuredClone(item.payload);
+    mutate(payload);
+    assert.throws(() => validateCandidate(payload, payloadHash(payload)), HttpError);
+  };
+
+  // An outline payload must carry both extra keys; an ad-only shape cannot claim the version.
+  reject((payload) => delete payload.sections);
+  reject((payload) => delete payload.topic);
+  reject((payload) => {
+    payload.sections = "not-an-array";
+  });
+  reject((payload) => {
+    payload.sections[0].extra = 1;
+  });
+  reject((payload) => {
+    payload.sections[0].title = "";
+  });
+  reject((payload) => {
+    payload.sections[0].summary = " ".repeat(10);
+  });
+  reject((payload) => {
+    payload.sections[1].start = 5;
+  });
+  reject((payload) => {
+    payload.sections[0].start = 12;
+    payload.sections[0].end = 12;
+  });
+  reject((payload) => {
+    payload.sections[0].end = 1000;
+  });
+  // A section must not swallow the ad break that the same request reports.
+  reject((payload) => {
+    payload.sections[0].end = 16;
+  });
+  // 100 sections is the ceiling; text volume is capped separately.
+  reject((payload) => {
+    payload.sections = Array.from({ length: 101 }, (_, index) => ({
+      start: index,
+      end: index + 1,
+      title: "段",
+      summary: "文",
+    }));
+  });
+  reject((payload) => {
+    payload.sections = Array.from({ length: 13 }, (_, index) => ({
+      start: 20 + index * 5,
+      end: 21 + index * 5,
+      title: "标题",
+      summary: "文".repeat(2000),
+    }));
+  });
+
+  // Zero sections is legal: a video whose whole runtime is one ad break still caches.
+  const empty = structuredClone(item.payload);
+  empty.sections = [];
+  empty.topic = "";
+  assert.equal((await app.post(empty)).status, 201);
 });
 
 test("one IP gets one admitted submission per sliding 1000ms, including duplicate submissions", async (t) => {

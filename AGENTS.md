@@ -72,5 +72,7 @@ npm run pack
 - 保留用户已有的本地数据和工作区改动；清理临时文件时核对具体路径。
 - 提交前检查暂存区和凭据扫描结果，按用户请求执行提交与推送。
 - 项目自身代码以 GPL-3.0 分发，根 `LICENSE` 与 `extension/LICENSE` 保持一致；
+  本项目基于 MIT 许可的上游项目改写，上游版权声明与许可原文保留在根
+  `LICENSE-UPSTREAM` 与 `extension/LICENSE-UPSTREAM`，两份必须一致且随包分发；
   随包分发的第三方组件必须保留其许可原文与
   `extension/asr/vendor/NOTICE.md` 等来源说明。

@@ -1,7 +1,7 @@
 {
   "name": "skipad-extension",
-  "version": "0.3.3",
-  "private": true,
+  "version": "0.1.4",
+  "private": false,
   "license": "GPL-3.0-only",
   "type": "module",
   "engines": {

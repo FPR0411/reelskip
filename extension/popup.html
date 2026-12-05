@@ -36,6 +36,10 @@
         自动跳过广告
       </button>
       <div id="meter" aria-label="广告时间轴"></div>
+      <details id="outline" hidden>
+        <summary id="outline-summary">分段总结</summary>
+        <div id="outline-list"></div>
+      </details>
       <details open>
         <summary id="summary">广告标记</summary>
         <div id="segments"></div>
@@ -44,6 +48,7 @@
       <div class="tools">
         <button id="transcript-toggle" type="button" hidden>查看字幕</button>
         <button id="export-csv" type="button" hidden>导出标记 CSV</button>
+        <button id="export-outline" type="button" hidden>导出提纲 CSV</button>
         <button id="export-json" type="button" hidden>导出 JSON</button>
       </div>
       <div id="transcript" class="transcript" hidden>

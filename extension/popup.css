@@ -191,6 +191,25 @@ header h1 {
 #segments {
   max-height: none;
 }
+/* Outline sections reuse the ad card shape but stay neutral: they are context, not markers. */
+.section-row {
+  padding: 12px;
+  border: 1px solid #dce7ef;
+  border-left: 3px solid #079ed1;
+  border-radius: 10px;
+  background: #fff;
+}
+.section-row strong {
+  font-size: 12px;
+}
+.section-row .actions {
+  margin-top: 8px;
+}
+#outline-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
 .skip-switch {
   width: 100%;
   display: flex;

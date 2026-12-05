@@ -2,11 +2,10 @@ import {
   MODEL,
   PROMPT_VERSION,
   INSTRUCTIONS,
+  OUTLINE_INSTRUCTIONS,
   MAX_BYTES,
-  BUILD_VERSION,
   DEFAULT_API_BASE_URL,
 } from "./constants.js";
-import { ASR_VERSION } from "./asr-config.js";
 import {
   AppError,
   assert,
@@ -18,7 +17,7 @@ import {
 } from "./core.js";
 import { boundedBody } from "./bilibili.js";
 import { compactPromptData } from "./prompt.js";
-import { parseModelOutput, parseAdBlocksOutput } from "./model-output.js";
+import { parseModelOutput, parseAdBlocksOutput, parseOutlineOutput } from "./model-output.js";
 
 // Long videos produce large prompts; 25s cut off legitimate analyses, so the
 // wait window is 2.5 minutes. A timeout still records any usage already spent.
@@ -57,13 +56,14 @@ export function isLoopbackBase(baseUrl) {
 
 export function deepseekRequest(
   context,
-  { protocol = "json", model = MODEL, mergeSystem = false } = {},
+  { protocol = "json", model = MODEL, mergeSystem = false, outline = false } = {},
 ) {
+  const instructions = outline ? OUTLINE_INSTRUCTIONS : INSTRUCTIONS;
   const userContent = compactPromptData(context);
   const messages = mergeSystem
-    ? [{ role: "user", content: `${INSTRUCTIONS}\n\n---\n\n${userContent}` }]
+    ? [{ role: "user", content: `${instructions}\n\n---\n\n${userContent}` }]
     : [
-        { role: "system", content: INSTRUCTIONS },
+        { role: "system", content: instructions },
         { role: "user", content: userContent },
       ];
   return {
@@ -71,7 +71,8 @@ export function deepseekRequest(
     messages,
     thinking: { type: "disabled" },
     temperature: 0,
-    max_tokens: protocol === "pipe" ? 2048 : 8192,
+    // Outline mode answers with sections plus ads in one object, so it needs more room.
+    max_tokens: protocol === "pipe" ? 2048 : outline ? 16384 : 8192,
     ...(protocol === "pipe" ? {} : { response_format: { type: "json_object" } }),
     stream: false,
   };
@@ -89,6 +90,7 @@ export class DeepSeekClient {
     const model = options.model || this.model;
     const baseUrl = options.baseUrl || this.baseUrl;
     const label = options.providerLabel || "所选服务商";
+    const outline = Boolean(options.outline);
     // Local gateways drop `system`; merge instructions into the user turn unless
     // the caller explicitly overrides. Remote (https) endpoints keep system role.
     const mergeSystem = options.mergeSystem ?? isLoopbackBase(baseUrl);
@@ -108,7 +110,7 @@ export class DeepSeekClient {
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify(
-          deepseekRequest(requestContext, { protocol: this.protocol, model, mergeSystem }),
+          deepseekRequest(requestContext, { protocol: this.protocol, model, mergeSystem, outline }),
         ),
       });
       const messages = {
@@ -135,7 +137,12 @@ export class DeepSeekClient {
         "OUTPUT",
         "本轮输出未完整结束，用量已记录，请手动重试。",
       );
-      const parse = this.protocol === "pipe" ? parseModelOutput : parseAdBlocksOutput;
+      const parse =
+        this.protocol === "pipe"
+          ? parseModelOutput
+          : outline
+            ? parseOutlineOutput
+            : parseAdBlocksOutput;
       const result = parse(requestContext, choice.message?.content);
       return {
         ...result,
@@ -220,6 +227,14 @@ export class SharedClient {
     }
   }
   async lookup(context, settings) {
+    const payload = await this.lookupOutline(context, settings);
+    if (!payload) {
+      return null;
+    }
+    validateLabels(context, payload.labels);
+    return payload.labels;
+  }
+  async lookupOutline(context, settings, promptVersion = PROMPT_VERSION) {
     if (!settings.sharedRead) {
       return null;
     }
@@ -229,7 +244,7 @@ export class SharedClient {
       cid: context.video.cid,
       transcript_sha256: context.transcript_sha256,
       model: MODEL,
-      prompt_version: PROMPT_VERSION,
+      prompt_version: promptVersion,
     });
     const payload = await this.request(settings, `/v1/segments?${query}`);
     if (!payload) {
@@ -239,12 +254,11 @@ export class SharedClient {
       payload.schema_version === 1 &&
         payload.status === "published" &&
         payload.model === MODEL &&
-        payload.prompt_version === PROMPT_VERSION,
+        payload.prompt_version === promptVersion,
       "SHARED_SCHEMA",
       "共享数据版本或发布状态不匹配。",
     );
-    validateLabels(context, payload.labels);
-    return payload.labels;
+    return payload;
   }
   // Fast path: fetch the newest published result for a video part by BV number alone.
   // Returns absolute segment times, so callers can skip a known ad break without first
@@ -303,6 +317,18 @@ export class SharedClient {
         }),
       ),
     };
+    // Outline records add the section list on top of the ad labels. Ad-only
+    // payloads keep their exact previous shape so their hashes stay stable.
+    const sections = Array.isArray(record.sections) ? record.sections : [];
+    if (sections.length) {
+      payload.topic = record.topic || "";
+      payload.sections = sections.map(({ start, end, title: heading, summary }) => ({
+        start,
+        end,
+        title: heading,
+        summary,
+      }));
+    }
     return {
       id: await hash(canonical(payload)),
       payload,
@@ -331,67 +357,5 @@ export class SharedClient {
       "共享服务的上传回执格式异常。",
     );
     return result;
-  }
-  async transcript(context) {
-    assert(
-      context.source === `local-asr:${ASR_VERSION}`,
-      "ASR_UPLOAD",
-      "仅上传当前本地ASR生成的字幕。",
-    );
-    const { bvid, page, cid, duration, title, part } = context.video;
-    const payload = {
-      schema_version: 1,
-      video: { bvid, page, cid, duration, title, part },
-      asr_version: ASR_VERSION,
-      client_version: BUILD_VERSION,
-      transcript_sha256: context.transcript_sha256,
-      cues: context.cues.map(({ id, from, to, content }) => ({ id, from, to, content })),
-    };
-    assert(
-      (await hash({ video: payload.video, cues: payload.cues })) === payload.transcript_sha256,
-      "ASR_UPLOAD",
-      "转写字幕指纹异常。",
-    );
-    assert(
-      new TextEncoder().encode(JSON.stringify(payload)).length <= 512 * 1024,
-      "ASR_UPLOAD",
-      "转写字幕超过提交上限。",
-    );
-    return {
-      id: await hash(payload),
-      payload,
-      kind: "transcript",
-      status: "pending",
-      createdAt: Date.now(),
-    };
-  }
-  async uploadTranscript(candidate, settings, stillEnabled = async () => true) {
-    assert(settings.asrUpload, "SHARED_DISABLED", "转写字幕上传开关已关闭。");
-    const body = JSON.stringify(candidate.payload);
-    for (const secret of [settings.apiKey, settings.sharedToken]) {
-      assert(
-        !secret || !body.includes(secret),
-        "ASR_UPLOAD",
-        "字幕包含当前凭据特征，已保留在本地。",
-      );
-    }
-    return this.submit(async () => {
-      if (!(await stillEnabled())) {
-        return null;
-      }
-      const result = await this.request(settings, "/v1/transcripts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": candidate.id },
-        body,
-      });
-      assert(
-        result?.schema_version === 1 &&
-          result.status === "accepted" &&
-          typeof result.submission_id === "string",
-        "SHARED_SCHEMA",
-        "转写字幕上传回执异常。",
-      );
-      return result;
-    });
   }
 }

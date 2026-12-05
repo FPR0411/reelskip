@@ -140,7 +140,7 @@ async function handle(message, sender) {
     assert(ui, "SENDER", "设置仅供扩展页面修改。");
     const current = await fullSettings();
     const settings = validateSettings({ ...current, ...message.settings });
-    if (settings.sharedRead || settings.sharedUpload || settings.asrUpload) {
+    if (settings.sharedRead || settings.sharedUpload) {
       assert(
         await chrome.permissions.contains({ origins: [`${settings.sharedBaseUrl}/*`] }),
         "SHARED_PERMISSION",

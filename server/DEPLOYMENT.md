@@ -8,22 +8,21 @@
 
 - 本地包：`dist/skipad-0.1.9-chrome-web-store-20261003-215705.zip`，51个扩展文件，3,932,596字节。
 - SHA-256：`0aa49c3301162f2aedfeab9ff3fdbb425a7aaab0a184df0c070ce82976aec20f`。
-- 部署前数据库备份：`/srv/skipad/data/backups/pre-site-zip-0.1.9-20261003-2200.sqlite`，728条广告记录、31条转写记录，完整性检查通过。
-- 部署后逐条核对原广告和转写记录，变更／缺失均为0，容器为`healthy`。
+- 部署前数据库备份：`/srv/skipad/data/backups/pre-site-zip-0.1.9-20261003-2200.sqlite`，728条广告记录，完整性检查通过。
+- 部署后逐条核对原广告记录，变更／缺失均为0，容器为`healthy`。
 - `npm run verify`通过321项测试；全量部署脚本新增历史版本ZIP保留，固定下载由本次发布替换。
 - 日志：`.tmp/site-zip019-pack.log`、`.tmp/site-zip019-deploy.log`，公网下载核验记录见`.tmp/site-zip019-online.json`。
 
-## 2026-10-02 转写接口与v6上线
+## 2026-10-02 v6上线
 
 该次release：`20261002-225017-691b2510389d`，通过`server/deploy-api.ps1`和`server/deploy/api.sh`上线。
-新增`POST /v1/transcripts`（512KiB上限、哈希校验、幂等回执、独立待核验表），
-广告提交与转写提交共用每IP每1000ms一次的限流。新增`ad-cues-v6-json`，保留v1–v5。
+广告提交按每IP每1000ms一次限流。新增`ad-cues-v6-json`，保留v1–v5。
 部署前备份`/srv/skipad/data/backups/pre-20261002-225017-691b2510389d.sqlite`，完整性检查通过，
-原515条广告记录逐条核对保持原样。首页与公开ZIP保留原内容，隐私页增加独立转写上传开关和完整文本收集说明。
+原515条广告记录逐条核对保持原样。首页与公开ZIP保留原内容，隐私页说明转写只在本机处理、不上传。
 
 公网实测：航母视频的已归档真实ASR字幕213句，首次提交201、限流429、间隔后重复提交200并复用回执。
-回执`39d45d9a-492a-4ec0-b204-d861fd0df634`；`GET /v1/transcripts`返回405，CORS预检204，健康检查200。
-记录：`.tmp/transcript-api-2026-10-02.json`。随后发布两个真实v6广告标记作为MC／航母回归及免Key审核演示，
+回执`39d45d9a-492a-4ec0-b204-d861fd0df634`；CORS预检204，健康检查200。
+随后发布两个真实v6广告标记作为MC／航母回归及免Key审核演示，
 明细位于`.tmp/release019-demo-cache.json`。
 
 ## 目标机器
@@ -60,19 +59,18 @@ Chrome 扩展
 
 ## 路径
 
-| 路径                                 | 内容                                |
-| ------------------------------------ | ----------------------------------- |
-| `/srv/skipad/releases/<release-id>/` | 独立版本的运行代码                  |
-| `/srv/skipad/current`                | 当前版本符号链接                    |
-| `/srv/skipad/current/site/`          | 官网静态文件与扩展 ZIP 下载         |
-| `/srv/skipad/compose.yaml`           | 当前 Compose 配置                   |
-| `/srv/skipad/service.env`            | 可选共享服务令牌等私密运行配置      |
-| `/srv/skipad/data/`                  | 持久化 SQLite 文件与 WAL            |
-| `/srv/skipad/models/`                | 持久化语音模型与许可，Nginx直接读取 |
-| `/srv/skipad/backups/<release-id>/`  | 升级前 Compose 和 Nginx 配置备份    |
-| `/etc/nginx/conf.d/skipad.conf`      | 本服务的独立虚拟主机                |
-| `/etc/skipad/tls/`                   | 本域名证书和私钥                    |
-| `/var/lib/skipad/acme/`              | HTTP-01 验证目录                    |
+| 路径                                 | 内容                             |
+| ------------------------------------ | -------------------------------- |
+| `/srv/skipad/releases/<release-id>/` | 独立版本的运行代码               |
+| `/srv/skipad/current`                | 当前版本符号链接                 |
+| `/srv/skipad/current/site/`          | 官网静态文件与扩展 ZIP 下载      |
+| `/srv/skipad/compose.yaml`           | 当前 Compose 配置                |
+| `/srv/skipad/service.env`            | 可选共享服务令牌等私密运行配置   |
+| `/srv/skipad/data/`                  | 持久化 SQLite 文件与 WAL         |
+| `/srv/skipad/backups/<release-id>/`  | 升级前 Compose 和 Nginx 配置备份 |
+| `/etc/nginx/conf.d/skipad.conf`      | 本服务的独立虚拟主机             |
+| `/etc/skipad/tls/`                   | 本域名证书和私钥                 |
+| `/var/lib/skipad/acme/`              | HTTP-01 验证目录                 |
 
 配置备份与数据库备份分别管理。数据库备份采用 SQLite 一致性快照，并按业务留存策略保管；升级前涉及数据库结构变更时应先完成快照。
 
@@ -144,29 +142,19 @@ powershell -NoProfile -File server/deploy.ps1 -ExtensionArchive dist/skipad-0.1.
 该次限定目标的一次性脚本保存在 `.tmp/deploy-prompt-v5.sh`，执行记录为 `.tmp/prompt-v5-deploy.log`。
 常规全量发布仍使用上面的 `server/deploy.ps1`。
 
-### 语音模型静态部署
+### 语音模型的来源
 
-主模型存于 `/srv/skipad/models/sensevoice-small-int8/`，与release目录及SQLite独立。
-模型URL为 `/models/sensevoice-small-int8/c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51.onnx`。
-使用Nginx精确location直出239,233,841字节，支持单Range，缓存一年且immutable；
-GET/HEAD公开读取，匿名CORS，模型SHA-256在客户端固定校验。
-同目录公开 `LICENSE` 和 `NOTICE.md` 供核对上游来源与模型许可。
+语音模型不再由本项目服务器托管，也不再占用 Nginx 路由与服务器磁盘。
+扩展固定从 Hugging Face 原站或其镜像下载同一份快照
+`2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx`
+（239,233,841 字节，SHA-256
+`c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51`），
+下载后在本机校验大小与哈希再写入浏览器缓存。
 
-```powershell
-powershell -NoProfile -File server/deploy-model.ps1 -ModelFile .tmp/model-release/model.onnx
-```
-
-脚本先验证本地文件大小与哈希、执行全量检查，再通过严格主机密钥校验的SCP上传。
-远端 `server/deploy/model.sh` 再次核对哈希，持有`deploy.lock`，保留原Nginx备份，
-执行`nginx -t`和平滑重载，核对200响应大小、Range与API健康；失败时恢复原配置。
-该流程保留当前API容器、数据库、首页和下载包。
-日常全量部署的Nginx模板包含相同模型路由，继续读取持久模型目录。
-
-2026-10-01 22:57上线，Nginx备份位于
-`/srv/skipad/backups/model-20261001-225702/nginx.conf`。
-服务器本地与公网HEAD返回200，Content-Length为239233841，Range校验1024字节通过。
-模型文件SHA-256为 `c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51`。
-原始部署日志 `.tmp/model-deploy.log`。下载流量独立于广告候选提交的每IP每秒一次限流。
+历史上曾用 `server/deploy-model.ps1` 与 `server/deploy/model.sh` 把模型上传到
+`/srv/skipad/models/` 并由 Nginx 直出；该方案已废弃，相关脚本、`MODEL-NOTICE.md`
+与 Nginx 的 `/models/` 路由均已删除。若旧部署机上仍有 `/srv/skipad/models/` 目录，
+可在确认没有其它用途后手工清理。
 
 ## 运维命令
 
@@ -248,7 +236,7 @@ curl --fail https://skipad.example.com/healthz
 - 部署版本：`20261003-003914-fce32e9b89c9`，使用`server/deploy-api.ps1`执行API独立部署。前置全量检查321项通过。
 - 新增`GET /v1/badges/videos`、`/v1/badges/segments`、`/v1/badges/saved-time`，提供固定的Shields Endpoint JSON汇总，公共缓存300秒；Nginx沿用`/v1/`路由。
 - 两种部署归档均包含新增的`server/badges.js`；独立部署结束前通过HTTPS核验三个徽章入口。
-- 部署前一致性备份：`/srv/skipad/data/backups/pre-20261003-003914-fce32e9b89c9.sqlite`，554条广告记录，完整性检查通过。部署后原有记录变更／缺失0条，转写字幕表保留2条记录。
+- 部署前一致性备份：`/srv/skipad/data/backups/pre-20261003-003914-fce32e9b89c9.sqlite`，554条广告记录，完整性检查通过。部署后原有记录变更／缺失0条。
 - 容器最终为`healthy`，v1–v6兼容检查通过；首页、固定ZIP下载、模型与SRI资源沿用原有文件，公开ZIP仍为0.1.6。
 - 公网统计复验快照（UTC `2026-10-02T16:41:51.469Z`）：534个视频、540个分P、555条有效记录、380段广告、16,788.633秒广告时长。部署后新增提交继续正常入库。
 - 徽章只输出缓存视频、广告片段与节省时间三项，服务器统计继续使用既有缓存数据，客户端数据收集范围保持原样。

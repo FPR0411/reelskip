@@ -78,18 +78,13 @@ test("options load, save and retain the automatic-upload opt-out", async () => {
   const f = uiFixture("options", chrome);
   await flush();
   assert.equal(f.get("auto-upload").checked, true);
-  assert.equal(f.get("asr-upload").checked, true);
-  f.get("asr-upload").checked = false;
-  await f.get("asr-upload").emit("change");
   f.get("auto-upload").checked = false;
   await f.get("auto-upload").emit("change");
   assert.equal(messages.at(-1).settings.autoUpload, false);
   assert.equal(settings.sharedUpload, true);
-  assert.equal(settings.asrUpload, false);
   const reopened = uiFixture("options", chrome);
   await flush();
   assert.equal(reopened.get("auto-upload").checked, false);
-  assert.equal(reopened.get("asr-upload").checked, false);
   reopened.get("shared-upload").checked = false;
   await reopened.get("shared-upload").emit("change");
   assert.equal(reopened.get("auto-upload").disabled, true);

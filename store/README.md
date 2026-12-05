@@ -20,6 +20,6 @@
 1. 部署 `server/site/privacy.html` 隐私与数据说明页，确认线上可访问后，在商店后台填写该 URL。
 2. 核对截图中第三方视频画面的使用权限，必要时替换成已授权视频的实拍截图。
 3. 权限说明按实际 `manifest.json` 填写：`offscreen`、`unlimitedStorage` 与 `declarativeNetRequestWithHostAccess`。
-4. 确认隐私披露与实际运营一致，并确认扩展包内 `LICENSE`（GPL-3.0）与第三方许可原文齐全后提交审核。
+4. 确认隐私披露与实际运营一致，并确认扩展包内 `LICENSE`（GPL-3.0）、`LICENSE-UPSTREAM`（上游 MIT 原文）与第三方许可原文齐全后提交审核。
 
 本素材包准备了文件和填写草稿，公开部署、账户设置和提交审核由发布者确认执行。

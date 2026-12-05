@@ -10,7 +10,6 @@ export const defaults = {
   sharedRead: false,
   sharedUpload: false,
   autoUpload: false,
-  asrUpload: false,
   apiKey: "test-only-placeholder",
 };
 export const video = { ...ref, cid: 34253507696, duration: 100, title: "合成测试视频", part: "P1" };
@@ -52,6 +51,28 @@ export const jsonOutput = JSON.stringify({
   ],
 });
 export const jsonZeroOutput = JSON.stringify({ topic: "合成正文", blocks: [] });
+// Outline mode answers with sections plus ads; the ad block matches pipeOutput exactly.
+export const jsonOutlineOutput = JSON.stringify({
+  topic: "合成测试视频",
+  sections: [
+    { start: 1, end: 1, title: "开场说明", summary: "作者交代本期的主题与准备过程。" },
+    { start: 4, end: 4, title: "回到正题", summary: "作者接着刚才的内容继续讲下去。" },
+  ],
+  ads: [
+    {
+      start: 2,
+      end: 3,
+      subject: "测试品牌",
+      reason: "赞助声明、优惠与购买引导",
+      confidence: 0.98,
+    },
+  ],
+});
+export const jsonOutlineZeroAds = JSON.stringify({
+  topic: "合成正文",
+  sections: [{ start: 1, end: 4, title: "全片正文", summary: "整段视频都在讲同一件事。" }],
+  ads: [],
+});
 export const usage = {
   prompt_tokens: 1000,
   completion_tokens: 100,

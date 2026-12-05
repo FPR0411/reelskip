@@ -1,4 +1,10 @@
-import { API_PRESETS, DEFAULT_API_BASE_URL, MODEL, PROMPT_VERSION } from "./constants.js";
+import {
+  API_PRESETS,
+  DEFAULT_API_BASE_URL,
+  MODEL,
+  OUTLINE_PROMPT_VERSION,
+  PROMPT_VERSION,
+} from "./constants.js";
 import { ASR_VERSION, exemptVideo } from "./asr-config.js";
 import { audioTrack } from "./audio.js";
 import { matchFilter } from "./filter.js";
@@ -240,19 +246,6 @@ export class AnalysisService {
           asrVersion: ASR_VERSION,
           metrics: result.metrics,
         });
-        try {
-          const receipt = await this.uploadTranscript(context);
-          if (receipt) {
-            progress("asr-upload", "转写字幕已上传，用于后续准确度评估。");
-          }
-        } catch (error) {
-          context.asrUploadWarning = `转写字幕已保存在本机，上传暂未完成：${safeError(error).message}`;
-          await this.db.log({
-            type: "transcript-upload-error",
-            route: context.video_key,
-            code: safeError(error).code,
-          });
-        }
         return context;
       }
     })()
@@ -413,6 +406,21 @@ export class AnalysisService {
     if (segments.length === 0) {
       return null;
     }
+    // Outline records publish their sections alongside the ads, so a by-video hit can
+    // restore the whole outline without the transcript. Ad-only records send none.
+    const sections = (Array.isArray(payload.sections) ? payload.sections : [])
+      .filter(
+        (section) =>
+          Number.isFinite(section?.start) &&
+          Number.isFinite(section?.end) &&
+          section.start < section.end,
+      )
+      .map((section) => ({
+        start: section.start,
+        end: section.end,
+        title: typeof section.title === "string" ? section.title : "",
+        summary: typeof section.summary === "string" ? section.summary : "",
+      }));
     const now = Date.now();
     const record = {
       key: `${video.bvid}:p${video.page}:${video.cid}:by-video`,
@@ -424,6 +432,7 @@ export class AnalysisService {
       labels: { video_key: "", transcript_sha256: "", summary: payload.summary || "", segments },
       summary: payload.summary || "",
       segments,
+      sections,
       topic: payload.topic || "",
       model: payload.model || MODEL,
       promptVersion: payload.prompt_version || PROMPT_VERSION,
@@ -460,8 +469,9 @@ export class AnalysisService {
   makeRecord(context, labels, details = {}) {
     const validated = validateLabels(context, labels);
     const model = details.model || MODEL;
+    const promptVersion = details.promptVersion || PROMPT_VERSION;
     return {
-      key: cacheKey(context, model),
+      key: cacheKey(context, model, promptVersion),
       version: 1,
       video: context.video,
       video_key: context.video_key,
@@ -469,9 +479,11 @@ export class AnalysisService {
       cueCount: context.cues.length,
       labels,
       ...validated,
+      // Outline mode carries the section list; ad-only records keep an empty list.
+      sections: Array.isArray(details.sections) ? details.sections : [],
       topic: details.topic || (details.explanation?.topic ?? ""),
       model,
-      promptVersion: PROMPT_VERSION,
+      promptVersion,
       createdAt: Date.now(),
       source: details.source || "deepseek",
       usage: details.usage || null,
@@ -481,7 +493,8 @@ export class AnalysisService {
   async findRecord(context, allowShared = true, preferShared = false) {
     const settings = await this.settings();
     const model = settings.apiModel || MODEL;
-    const cached = await this.db.get("records", cacheKey(context, model));
+    const promptVersion = settings.outlineEnabled ? OUTLINE_PROMPT_VERSION : PROMPT_VERSION;
+    const cached = await this.db.get("records", cacheKey(context, model, promptVersion));
     let warning = "";
     const localResult = async () => {
       // Manually corrected records keep their edited segments (times may be
@@ -490,7 +503,7 @@ export class AnalysisService {
         ? { summary: cached.summary || "", segments: cached.segments }
         : validateLabels(context, cached.labels);
       assert(
-        cached.model === model && cached.promptVersion === PROMPT_VERSION,
+        cached.model === model && cached.promptVersion === promptVersion,
         "CACHE",
         "本地标记版本异常，请重新分析。",
       );
@@ -513,16 +526,35 @@ export class AnalysisService {
     if (cached && !preferShared) {
       return localResult();
     }
-    // The shared cache protocol is keyed to the built-in DeepSeek model only.
-    // Custom providers have no matching shared data, so skip the lookup.
+    // The shared cache protocol is keyed to the built-in model and one prompt version
+    // per analysis mode, so both ad-only and outline records can be published and
+    // fetched. Custom providers have no matching shared data.
     if (allowShared && settings.sharedRead && model === MODEL) {
       try {
-        const labels = await this.shared.lookup(context, settings);
-        if (labels) {
-          const unchanged = cached && canonical(cached.labels) === canonical(labels);
+        const outline = promptVersion === OUTLINE_PROMPT_VERSION;
+        const payload = outline
+          ? await this.shared.lookupOutline(context, settings, promptVersion)
+          : await this.shared.lookup(context, settings);
+        if (payload) {
+          const labels = outline ? payload.labels : payload;
+          const unchanged =
+            cached &&
+            canonical(cached.labels) === canonical(labels) &&
+            canonical(cached.sections || []) === canonical(payload.sections || []);
           const record = unchanged
-            ? { ...cached, ...validateLabels(context, labels), source: "shared" }
-            : this.makeRecord(context, labels, { source: "shared" });
+            ? {
+                ...cached,
+                ...validateLabels(context, labels),
+                sections: Array.isArray(payload.sections) ? payload.sections : [],
+                topic: payload.topic || cached.topic || "",
+                source: "shared",
+              }
+            : this.makeRecord(context, labels, {
+                source: "shared",
+                promptVersion,
+                topic: payload.topic,
+                sections: payload.sections,
+              });
           await this.db.put("records", record);
           await this.db.log({ type: "shared-hit", route: context.video_key });
           return { record: publicRecord(record), warning: "" };
@@ -545,6 +577,7 @@ export class AnalysisService {
     // previously fetched result can be served without any subtitle/ASR/model work.
     // Local copy first (instant, offline), then the shared server; the shared result
     // is written back locally so the next load is served straight from the local cache.
+    // Outline records publish their section list too, so the same path serves both modes.
     const local = await this.localByVideo(input);
     if (local) {
       return local;
@@ -570,7 +603,7 @@ export class AnalysisService {
     return {
       ...this.contextInfo(context),
       ...found,
-      warning: found.warning || context.asrUploadWarning || "",
+      warning: found.warning || "",
       notice,
       job: await this.db.get("jobs", this.route(input)),
       metrics: await this.metrics(context),
@@ -669,8 +702,14 @@ export class AnalysisService {
       assert(settings.apiKey, "KEY", "请先配置所选 AI 服务商的 API Key。");
       assert(!automatic || settings.autoAnalyze, "CONSENT", "自动分析当前处于关闭状态。");
       const providerLabel = providerName(settings);
+      const outline = Boolean(settings.outlineEnabled);
       const analysis = await this.withResource("model", async () => {
-        await update({ stage: "model", message: `${providerLabel} 正在识别广告…` });
+        await update({
+          stage: "model",
+          message: outline
+            ? `${providerLabel} 正在分段并识别广告…`
+            : `${providerLabel} 正在识别广告…`,
+        });
         await this.db.log({
           type: "api-call",
           route: context.video_key,
@@ -680,6 +719,7 @@ export class AnalysisService {
           model: settings.apiModel || MODEL,
           baseUrl: settings.apiBaseUrl,
           providerLabel,
+          outline,
         });
       });
       const finalSettings = await this.settings();
@@ -702,7 +742,11 @@ export class AnalysisService {
         message: "正在校验时间段并保存到本地…",
         usage: analysis.usage,
       });
-      const record = this.makeRecord(context, analysis.labels, analysis);
+      const record = this.makeRecord(context, analysis.labels, {
+        ...analysis,
+        promptVersion: outline ? OUTLINE_PROMPT_VERSION : PROMPT_VERSION,
+        sections: analysis.sections,
+      });
       await this.db.put("records", record);
       await this.db.log({
         type: "analysis-done",
@@ -710,14 +754,21 @@ export class AnalysisService {
         elapsedMs: analysis.elapsedMs,
         usage: analysis.usage,
       });
-      let warning = context.asrUploadWarning || "";
+      let warning = "";
       let uploadNotice = "";
       try {
         // Read the latest switches after the model finishes so an in-flight
         // analysis respects changes made in the settings page.
         const latest = await this.settings();
+        // Both modes publish to the shared cache: ad-only records keep their original
+        // shape, outline records add the section list so others can reuse the outline.
         if (latest.sharedUpload && latest.autoUpload) {
-          await update({ stage: "upload", message: "广告标记已保存，正在自动上传线上缓存…" });
+          await update({
+            stage: "upload",
+            message: outline
+              ? "分段提纲已保存，正在自动上传线上缓存…"
+              : "广告标记已保存，正在自动上传线上缓存…",
+          });
           const receipt = await this.upload(record.key, { automatic: true });
           if (receipt) {
             uploadNotice =
@@ -733,7 +784,9 @@ export class AnalysisService {
       await update({
         status: "done",
         stage: "done",
-        message: `已识别 ${record.segments.length} 个广告区间。${uploadNotice}`,
+        message: outline
+          ? `已生成 ${record.sections.length} 段提纲，识别到 ${record.segments.length} 个广告区间。${uploadNotice}`
+          : `已识别 ${record.segments.length} 个广告区间。${uploadNotice}`,
       });
       return {
         ...this.contextInfo(context),
@@ -757,37 +810,6 @@ export class AnalysisService {
         code: safeError(error).code,
         usage: error.details?.usage || null,
       });
-      throw error;
-    }
-  }
-  async uploadTranscript(context) {
-    const settings = await this.settings();
-    if (!settings.asrUpload) {
-      return null;
-    }
-    const origin = sharedOrigin(settings.sharedBaseUrl);
-    assert(origin, "SHARED_CONFIG", "请配置转写字幕接收服务域名。");
-    const candidate = await this.shared.transcript(context);
-    const entry = { ...candidate, id: `${origin}:transcript:${candidate.id}`, origin };
-    const previous = await this.db.get("outbox", entry.id);
-    if (previous?.status === "sent") {
-      return previous.receipt;
-    }
-    await this.db.put("outbox", entry);
-    try {
-      const receipt = await this.shared.uploadTranscript(candidate, settings, async () => {
-        const latest = await this.settings();
-        return latest.asrUpload && sharedOrigin(latest.sharedBaseUrl) === origin;
-      });
-      await this.db.put("outbox", {
-        ...entry,
-        status: receipt ? "sent" : "cancelled",
-        receipt,
-        sentAt: receipt ? Date.now() : null,
-      });
-      return receipt;
-    } catch (error) {
-      await this.db.put("outbox", { ...entry, status: "error", error: safeError(error) });
       throw error;
     }
   }

@@ -94,8 +94,12 @@ export function uiFixture(name, chrome, extras = {}) {
   const all = () => [...elements.values()].flatMap(walk);
   const events = new Map();
   let interval;
+  // Every download source now needs optional host access, so a fixture that does not care
+  // about permissions still has to answer the request instead of crashing on `undefined`.
+  const granted = { contains: async () => true, request: async () => true };
+  const chromeApi = chrome.permissions ? chrome : { ...chrome, permissions: granted };
   const sandbox = {
-    chrome,
+    chrome: chromeApi,
     sharedOrigin,
     apiBaseAddress,
     API_PRESETS,

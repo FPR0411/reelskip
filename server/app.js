@@ -2,16 +2,9 @@ import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { clientIp } from "./config.js";
 import { BADGE_METRICS, statsBadge } from "./badges.js";
-import {
-  HttpError,
-  validateCandidate,
-  validateQuery,
-  validateTranscript,
-  validateVideoQuery,
-} from "./validation.js";
+import { HttpError, validateCandidate, validateQuery, validateVideoQuery } from "./validation.js";
 
 export const MAX_BODY_BYTES = 64 * 1024;
-export const MAX_TRANSCRIPT_BYTES = 512 * 1024;
 
 function authorized(header, token) {
   if (!token) {
@@ -116,13 +109,9 @@ export function createCacheServer({
           return;
         }
         if (
-          ![
-            "/v1/candidates",
-            "/v1/segments",
-            "/v1/segments-by-video",
-            "/v1/stats",
-            "/v1/transcripts",
-          ].includes(url.pathname) &&
+          !["/v1/candidates", "/v1/segments", "/v1/segments-by-video", "/v1/stats"].includes(
+            url.pathname,
+          ) &&
           !badgeMetric
         ) {
           throw new HttpError(404, "NOT_FOUND", "接口不存在。");
@@ -149,10 +138,7 @@ export function createCacheServer({
           send(200, result);
           return;
         }
-        if (
-          request.method === "POST" &&
-          ["/v1/candidates", "/v1/transcripts"].includes(url.pathname)
-        ) {
+        if (request.method === "POST" && url.pathname === "/v1/candidates") {
           response.setHeader("Connection", "close");
           const time = now();
           const ip = clientIp(request, trustedProxies);
@@ -167,19 +153,9 @@ export function createCacheServer({
           if (url.search) {
             throw new HttpError(400, "INVALID_INPUT", `提交地址应为 ${url.pathname}。`);
           }
-          const transcript = url.pathname === "/v1/transcripts";
-          const payload = await readJson(
-            request,
-            bodyTimeoutMs,
-            transcript ? MAX_TRANSCRIPT_BYTES : MAX_BODY_BYTES,
-          );
+          const payload = await readJson(request, bodyTimeoutMs);
           const key = request.headers["idempotency-key"];
-          const cacheKey = transcript
-            ? validateTranscript(payload, key)
-            : validateCandidate(payload, key);
-          const saved = transcript
-            ? store.saveTranscript(cacheKey, key, payload, ip, time)
-            : store.save(cacheKey, key, payload, ip, time);
+          const saved = store.save(validateCandidate(payload, key), key, payload, ip, time);
           send(saved.created ? 201 : 200, saved.receipt);
           return;
         }

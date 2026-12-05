@@ -68,6 +68,10 @@ globalThis.SkipAdPlayerAssets = Object.freeze({
         自动跳过广告
       </button>
       <div id="meter" aria-label="广告时间轴"></div>
+      <details id="outline" hidden>
+        <summary id="outline-summary">分段总结</summary>
+        <div id="outline-list"></div>
+      </details>
       <details open>
         <summary id="summary">广告标记</summary>
         <div id="segments"></div>
@@ -76,6 +80,7 @@ globalThis.SkipAdPlayerAssets = Object.freeze({
       <div class="tools">
         <button id="transcript-toggle" type="button" hidden>查看字幕</button>
         <button id="export-csv" type="button" hidden>导出标记 CSV</button>
+        <button id="export-outline" type="button" hidden>导出提纲 CSV</button>
         <button id="export-json" type="button" hidden>导出 JSON</button>
       </div>
       <div id="transcript" class="transcript" hidden>
@@ -298,6 +303,25 @@ header h1 {
 }
 #segments {
   max-height: none;
+}
+/* Outline sections reuse the ad card shape but stay neutral: they are context, not markers. */
+.section-row {
+  padding: 12px;
+  border: 1px solid #dce7ef;
+  border-left: 3px solid #079ed1;
+  border-radius: 10px;
+  background: #fff;
+}
+.section-row strong {
+  font-size: 12px;
+}
+.section-row .actions {
+  margin-top: 8px;
+}
+#outline-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
 }
 .skip-switch {
   width: 100%;

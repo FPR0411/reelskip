@@ -99,8 +99,7 @@ try {
   db.prepare('ATTACH DATABASE ? AS snapshot').run(process.env.SKIPAD_BACKUP);
   const changed = db.prepare(`SELECT COUNT(*) AS count FROM snapshot.records s LEFT JOIN main.records c ON c.cache_key = s.cache_key WHERE c.cache_key IS NULL OR c.payload <> s.payload OR c.active <> s.active OR c.id <> s.id OR c.request_hash <> s.request_hash OR c.created_at <> s.created_at`).get().count;
   assert.equal(changed, 0);
-  const count = db.prepare('SELECT COUNT(*) AS count FROM transcripts').get().count;
-  console.log(JSON.stringify({ recordsPreserved: true, transcriptTable: true, transcripts: count, promptV6: true }));
+  console.log(JSON.stringify({ recordsPreserved: true, promptV6: true }));
 } finally { db.close(); }
 JS
 curl --noproxy '*' -fsS --max-time 5 --resolve skipad.example.com:443:127.0.0.1 https://skipad.example.com/healthz

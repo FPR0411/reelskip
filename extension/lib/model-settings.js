@@ -48,7 +48,7 @@ export function bindModelSettings(root, modelCache, { beforeDownload = async () 
       progress.value = 0;
       try {
         // Called directly from the user gesture so Chrome can request optional host access.
-        await beforeDownload(source.value || "skipad");
+        await beforeDownload(source.value || "hf-mirror");
         await modelCache.download(
           (state) => {
             if (!closed) {
@@ -57,7 +57,7 @@ export function bindModelSettings(root, modelCache, { beforeDownload = async () 
             }
           },
           controller.signal,
-          source.value || "skipad",
+          source.value || "hf-mirror",
         );
         button.textContent = "校验已缓存模型";
       } catch (error) {

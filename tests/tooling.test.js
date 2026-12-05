@@ -22,6 +22,14 @@ test("the project ships GPL-3.0 while bundled third-party notices stay in place"
   assert.equal(extensionLicense, license);
   assert.match(license, /GNU GENERAL PUBLIC LICENSE/);
   assert.match(license, /Version 3, 29 June 2007/);
+  // GPL-3.0 is a superset of the upstream MIT grant, but MIT still requires the
+  // original copyright notice and permission text in every copy we ship.
+  const upstream = await readFile(path.join(root, "LICENSE-UPSTREAM"), "utf8");
+  const extensionUpstream = await readFile(path.join(root, "extension/LICENSE-UPSTREAM"), "utf8");
+  assert.equal(extensionUpstream, upstream);
+  assert.match(upstream, /^MIT License\n/);
+  assert.match(upstream, /Copyright \(c\) 2026 bakapiano/);
+  assert.match(upstream, /The above copyright notice and this permission notice/);
   for (const notice of [
     "extension/asr/vendor/NOTICE.md",
     "extension/asr/vendor/ONNXRUNTIME-LICENSE",

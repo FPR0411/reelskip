@@ -6,12 +6,35 @@ const OPTIONAL_EVIDENCE_PROMPT_VERSIONS = new Set([
   "ad-cues-v5-obvious",
   "ad-cues-v6-json",
   "ad-cues-v7-json",
+  // Outline analyses also run through the JSON protocol, so their ad labels carry
+  // no evidence cue bodies either.
+  "outline-v1-json",
 ]);
 const ACCEPTED_PROMPT_VERSIONS = new Set([
   "ad-cues-v1",
   "ad-cues-v2-compact",
   ...OPTIONAL_EVIDENCE_PROMPT_VERSIONS,
 ]);
+
+// Outline analyses ship a section list on top of the ad labels. Keeping it a
+// separate prompt version means ad-only payloads stay byte-identical to the
+// records already in the cache.
+export const OUTLINE_PROMPT_VERSION = "outline-v1-json";
+const CANDIDATE_KEYS = [
+  "schema_version",
+  "video",
+  "transcript_sha256",
+  "model",
+  "prompt_version",
+  "labels",
+  "segments",
+];
+const OUTLINE_KEYS = [...CANDIDATE_KEYS, "topic", "sections"];
+const SECTION_KEYS = ["start", "end", "title", "summary"];
+// Section text is the only unbounded part of an outline payload, so it gets an
+// explicit budget that keeps a full record far below MAX_BODY_BYTES.
+const MAX_SECTIONS = 100;
+const MAX_SECTION_TEXT = 24000;
 
 export class HttpError extends Error {
   constructor(status, code, message) {
@@ -115,15 +138,10 @@ export function validateVideoQuery(searchParams) {
 }
 
 export function validateCandidate(payload, idempotencyKey) {
-  exactKeys(payload, [
-    "schema_version",
-    "video",
-    "transcript_sha256",
-    "model",
-    "prompt_version",
-    "labels",
-    "segments",
-  ]);
+  // Two shapes share one endpoint: ad-only payloads (unchanged since v1) and
+  // outline payloads that add topic + sections. Anything else is rejected.
+  const outline = payload?.prompt_version === OUTLINE_PROMPT_VERSION;
+  exactKeys(payload, outline ? OUTLINE_KEYS : CANDIDATE_KEYS);
   requireValue(payload.schema_version === 1, "协议版本异常。");
   exactKeys(payload.video, ["bvid", "page", "cid", "duration", "title", "part"]);
   const { video, labels, segments } = payload;
@@ -224,6 +242,10 @@ export function validateCandidate(payload, idempotencyKey) {
     previousId = label.end_id;
     previousEnd = segment.end;
   }
+  if (outline) {
+    requireValue(text(payload.topic, 4000, true), "视频主题异常。");
+    validateSections(payload.sections, segments, video.duration);
+  }
   requireValue(
     typeof idempotencyKey === "string" &&
       /^[a-f0-9]{64}$/.test(idempotencyKey) &&
@@ -233,77 +255,31 @@ export function validateCandidate(payload, idempotencyKey) {
   return cacheIdentity(identity);
 }
 
-export function validateTranscript(payload, idempotencyKey) {
-  exactKeys(payload, [
-    "schema_version",
-    "video",
-    "asr_version",
-    "client_version",
-    "transcript_sha256",
-    "cues",
-  ]);
-  requireValue(payload.schema_version === 1, "协议版本异常。");
-  exactKeys(payload.video, ["bvid", "page", "cid", "duration", "title", "part"]);
-  const { video, cues } = payload;
-  requireValue(
-    /^BV[0-9A-Za-z]{10}$/.test(video.bvid) &&
-      positiveInteger(video.page, 1000) &&
-      positiveInteger(video.cid),
-    "视频身份异常。",
-  );
-  requireValue(
-    Number.isFinite(video.duration) && video.duration > 0 && video.duration <= 3600,
-    "转写视频时长应在60分钟以内。",
-  );
-  requireValue(text(video.title, 500, true) && text(video.part, 500, true), "标题格式异常。");
-  requireValue(
-    payload.asr_version === "sensevoice-int8-1.12.20-vad-04-12-cues-v2",
-    "转写模型版本异常。",
-  );
-  requireValue(
-    typeof payload.client_version === "string" &&
-      /^\d{1,3}(?:\.\d{1,3}){2,3}$/.test(payload.client_version),
-    "客户端版本异常。",
-  );
-  requireValue(
-    Array.isArray(cues) &&
-      cues.length > 0 &&
-      cues.length <= 10000 &&
-      JSON.stringify(cues).length <= 120000,
-    "转写字幕数量或长度异常。",
-  );
-  let previous = -1;
-  for (const [index, cue] of cues.entries()) {
-    exactKeys(cue, ["id", "from", "to", "content"]);
-    requireValue(cue.id === index + 1, "转写字幕编号应连续递增。");
+// Sections are stored as absolute seconds plus their text, so a client without the
+// transcript can still render the outline straight from the by-video fast path.
+function validateSections(sections, adSegments, duration) {
+  requireValue(Array.isArray(sections) && sections.length <= MAX_SECTIONS, "分段提纲数量异常。");
+  let previousEnd = 0;
+  let characters = 0;
+  for (const section of sections) {
+    exactKeys(section, SECTION_KEYS);
+    requireValue(text(section.title, 200) && text(section.summary, 2000), "分段提纲文本异常。");
+    characters += section.title.length + section.summary.length;
     requireValue(
-      Number.isFinite(cue.from) &&
-        Number.isFinite(cue.to) &&
-        cue.from >= 0 &&
-        cue.from >= previous &&
-        cue.from < cue.to &&
-        cue.to <= video.duration &&
-        Math.round(cue.from * 1000) / 1000 === cue.from &&
-        Math.round(cue.to * 1000) / 1000 === cue.to,
-      "转写字幕时间轴异常。",
+      Number.isFinite(section.start) &&
+        Number.isFinite(section.end) &&
+        section.start >= previousEnd &&
+        section.start < section.end &&
+        section.end <= duration,
+      "分段提纲时间异常或重叠。",
     );
+    // Ad breaks are reported in their own list; a section that covers one would
+    // render the same span twice in the player.
     requireValue(
-      text(cue.content, 10000) && cue.content === cue.content.trim(),
-      "转写字幕文本异常。",
+      adSegments.every((segment) => section.end <= segment.start || section.start >= segment.end),
+      "分段提纲不应包含广告区间。",
     );
-    previous = cue.from;
+    previousEnd = section.end;
   }
-  requireValue(
-    typeof payload.transcript_sha256 === "string" &&
-      /^[a-f0-9]{64}$/.test(payload.transcript_sha256) &&
-      payloadHash({ video, cues }) === payload.transcript_sha256,
-    "转写字幕指纹不匹配。",
-  );
-  requireValue(
-    typeof idempotencyKey === "string" &&
-      /^[a-f0-9]{64}$/.test(idempotencyKey) &&
-      payloadHash(payload) === idempotencyKey,
-    "Idempotency-Key 应为请求体的 canonical JSON SHA-256。",
-  );
-  return `${video.bvid}:p${video.page}:${video.cid}:${payload.asr_version}:${payload.transcript_sha256}`;
+  requireValue(characters <= MAX_SECTION_TEXT, "分段提纲文本超过上限。");
 }

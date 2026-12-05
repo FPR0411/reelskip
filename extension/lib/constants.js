@@ -1,15 +1,25 @@
 export const MODEL = "deepseek-flash";
-export const BUILD_VERSION = "0.3.3";
-export const SETTINGS_VERSION = 5;
+export const BUILD_VERSION = "0.1.4";
+export const SETTINGS_VERSION = 6;
 export const DEFAULT_SHARED_URL = "https://skipad.example.com";
 export const DEFAULT_API_BASE_URL = "https://api.deepseek.com";
 export const PROMPT_VERSION = "ad-cues-v7-json";
+// Outline mode answers with one JSON that carries the whole-video sections plus the ads.
+// It keeps its own prompt version, so ad-only and outline results cache side by side and
+// neither mode invalidates the other's stored records.
+export const OUTLINE_PROMPT_VERSION = "outline-v1-json";
+export function activePromptVersion(settings) {
+  return settings?.outlineEnabled ? OUTLINE_PROMPT_VERSION : PROMPT_VERSION;
+}
 export const SCHEMA_VERSION = 1;
 export const MAX_BYTES = 4 * 1024 * 1024;
 export const DEFAULT_SETTINGS = Object.freeze({
   consent: false,
   autoAnalyze: false,
   autoSkip: false,
+  // Off: ads only. On: a section-by-section outline of the whole video, with the ads
+  // reported separately and skipped exactly as before.
+  outlineEnabled: false,
   apiProvider: "deepseek",
   apiBaseUrl: DEFAULT_API_BASE_URL,
   apiModel: MODEL,
@@ -18,8 +28,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   filterTags: [],
   danmakuSkip: true,
   asrEnabled: false,
-  asrUpload: true,
-  asrModelSource: "skipad",
+  asrModelSource: "hf-mirror",
   asrConcurrency: 2,
   shortVideoExempt: false,
   shortVideoMinutes: 3,
@@ -57,6 +66,7 @@ export const LABEL_SCHEMA = {
   },
 };
 export { INSTRUCTIONS } from "./ad-instructions.js";
+export { OUTLINE_INSTRUCTIONS } from "./outline-instructions.js";
 
 // Price snapshot for the built-in DeepSeek endpoint. Custom providers bill on their own
 // account, so usage cost is reported as a reference only when the default endpoint is used.

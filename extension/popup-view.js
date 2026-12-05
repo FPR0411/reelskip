@@ -120,6 +120,45 @@ globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOp
       $("segments").textContent = "本轮识别为 0 段广告。";
     }
   }
+  // Outline mode: one card per section with its own title and summary, plus a jump
+  // button so the outline doubles as navigation. Ads stay in their own list below.
+  function renderOutline() {
+    const record = current?.record;
+    const sections = Array.isArray(record?.sections) ? record.sections : [];
+    const panel = $("outline");
+    if (!sections.length) {
+      panel.hidden = true;
+      $("outline-list").replaceChildren();
+      return;
+    }
+    panel.hidden = false;
+    $("outline-summary").textContent = `分段总结 · ${sections.length} 段`;
+    const list = $("outline-list");
+    list.replaceChildren();
+    sections.forEach((section, index) => {
+      const row = document.createElement("article");
+      row.className = "section-row";
+      const title = document.createElement("strong");
+      title.textContent = `${P.stamp(section.start)}–${P.stamp(section.end)} · ${section.title}`;
+      const summary = document.createElement("p");
+      summary.className = "reason";
+      summary.textContent = section.summary;
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `跳到第 ${index + 1} 段`;
+      button.dataset.outlineAction = "jump";
+      button.addEventListener("click", (event) => {
+        if (event.isTrusted) {
+          run("outline-jump", index);
+        }
+      });
+      actions.append(button);
+      row.append(title, summary, actions);
+      list.append(row);
+    });
+  }
   function renderCorrection() {
     const panel = $("correction");
     const record = current?.record;
@@ -239,6 +278,12 @@ globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOp
       download(`${base}-skipad.srt`, X.cuesToSrt(cues, record.segments), "application/x-subrip");
     } else if (kind === "csv") {
       download(`${base}-skipad.csv`, X.segmentsToCsv(record.segments), "text/csv");
+    } else if (kind === "outline-csv") {
+      const sections = Array.isArray(record.sections) ? record.sections : [];
+      if (!sections.length) {
+        return;
+      }
+      download(`${base}-skipad-outline.csv`, X.sectionsToCsv(sections), "text/csv");
     } else if (kind === "json") {
       const doc = X.buildExport(record, { cues: transcriptData?.cues || null, now: Date.now() });
       download(`${base}-skipad.json`, JSON.stringify(doc, null, 2), "application/json");
@@ -339,9 +384,11 @@ globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOp
     $("upload").hidden = !record || !settings.sharedUpload;
     $("edit").hidden = !record;
     $("export-csv").hidden = !record || !record.segments.length;
+    $("export-outline").hidden = !Array.isArray(record?.sections) || !record.sections.length;
     $("export-json").hidden = !record;
     $("transcript-toggle").hidden = !record || !current?.subtitleSource;
     renderRecords();
+    renderOutline();
     renderTranscript();
     if (editing && record) {
       renderCorrection();
@@ -493,6 +540,9 @@ globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOp
   });
   $("export-csv").addEventListener("click", () => {
     exportFile("csv");
+  });
+  $("export-outline").addEventListener("click", () => {
+    exportFile("outline-csv");
   });
   $("export-json").addEventListener("click", () => {
     exportFile("json");

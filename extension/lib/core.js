@@ -113,8 +113,8 @@ export async function normalize(videoInput, body, source = "bilibili:ai-zh") {
     transcript_sha256: await hash({ video, cues }),
   };
 }
-export function cacheKey(context, model = MODEL) {
-  return `${context.video_key}:${context.transcript_sha256}:${model}:${PROMPT_VERSION}`;
+export function cacheKey(context, model = MODEL, promptVersion = PROMPT_VERSION) {
+  return `${context.video_key}:${context.transcript_sha256}:${model}:${promptVersion}`;
 }
 function exactKeys(value, expected) {
   return (
@@ -192,6 +192,67 @@ export function validateLabels(context, labels) {
     };
   });
   return { summary: labels.summary, segments };
+}
+
+// Outline mode splits the whole video into readable sections while the ad blocks are
+// reported separately. Sections must stay ordered and may not overlap each other or any ad
+// block; gaps are tolerated because a model that skips a cue must not void the whole
+// analysis, and the panel simply renders the covered ranges.
+export function validateOutlineSections(context, sections, adSegments = []) {
+  assert(
+    Array.isArray(sections) && sections.length > 0 && sections.length <= 200,
+    "OUTPUT",
+    "分段提纲数量异常。",
+  );
+  const adRanges = adSegments.map((segment) => [segment.start_id, segment.end_id]);
+  let previousId = 0;
+  let previousEnd = 0;
+  return sections.map((section) => {
+    assert(
+      exactKeys(section, ["start", "end", "title", "summary"]),
+      "OUTPUT",
+      "分段提纲字段异常。",
+    );
+    const { start: first, end: last } = section;
+    assert(
+      isId(first) && isId(last) && first <= last && last <= context.cues.length,
+      "OUTPUT",
+      "分段提纲字幕编号越界。",
+    );
+    assert(first > previousId, "OUTPUT", "分段提纲发生重叠或顺序错乱。");
+    assert(
+      typeof section.title === "string" &&
+        section.title.trim() &&
+        section.title.length <= 120 &&
+        typeof section.summary === "string" &&
+        section.summary.trim() &&
+        section.summary.length <= 1000,
+      "OUTPUT",
+      "分段提纲的标题或摘要异常。",
+    );
+    assert(
+      adRanges.every(([adFirst, adLast]) => last < adFirst || first > adLast),
+      "OUTPUT",
+      "广告区间不应同时出现在分段提纲里。",
+    );
+    const start = context.cues[first - 1].from;
+    const end = Math.max(...context.cues.slice(first - 1, last).map((cue) => cue.to));
+    assert(
+      start >= previousEnd && start < end && end <= context.video.duration,
+      "OUTPUT",
+      "分段提纲的时间段发生重叠或越界。",
+    );
+    previousId = last;
+    previousEnd = end;
+    return {
+      start_id: first,
+      end_id: last,
+      start,
+      end,
+      title: section.title,
+      summary: section.summary,
+    };
+  });
 }
 export function parseOutput(text) {
   assert(typeof text === "string" && text.trim(), "OUTPUT", "模型返回了空结果，请手动重试。");
@@ -305,11 +366,11 @@ export function validateSettings(input = {}) {
     "consent",
     "autoAnalyze",
     "autoSkip",
+    "outlineEnabled",
     "sharedRead",
     "sharedUpload",
     "autoUpload",
     "asrEnabled",
-    "asrUpload",
     "shortVideoExempt",
     "filterEnabled",
     "danmakuSkip",
@@ -368,7 +429,7 @@ export function validateSettings(input = {}) {
   settings.filterUploaders = cleanList(settings.filterUploaders, 200, 60);
   settings.filterTags = cleanList(settings.filterTags, 200, 60);
   assert(
-    !(settings.sharedRead || settings.sharedUpload || settings.asrUpload) || settings.sharedBaseUrl,
+    !(settings.sharedRead || settings.sharedUpload) || settings.sharedBaseUrl,
     "SETTINGS",
     "共享功能需要配置公开服务域名。",
   );
@@ -425,6 +486,8 @@ export function publicRecord(record, source = record.source) {
     source,
     summary: record.summary,
     segments: record.segments,
+    // Outline mode only: the whole-video section list. Absent for ad-only records.
+    sections: record.sections || [],
     topic: record.topic || "",
     model: record.model,
     promptVersion: record.promptVersion,
@@ -491,6 +554,18 @@ export function compactRecord(record) {
     compact.manual = true;
     compact.editedAt = record.editedAt;
   }
+  // Sections are outline-mode only; ad-only records leave the key out entirely so their
+  // stored shape stays byte-identical to the previous release.
+  if (Array.isArray(record.sections) && record.sections.length) {
+    compact.sections = record.sections.map((section) => ({
+      start_id: section.start_id,
+      end_id: section.end_id,
+      start: section.start,
+      end: section.end,
+      title: section.title,
+      summary: section.summary,
+    }));
+  }
   if (record.usage) {
     compact.usage = record.usage;
   }
@@ -541,6 +616,7 @@ export function expandRecord(row) {
     labels,
     summary: row.summary || "",
     segments,
+    sections: Array.isArray(row.sections) ? row.sections.map((section) => ({ ...section })) : [],
     topic: row.topic || "",
     model: row.model,
     promptVersion: row.promptVersion,

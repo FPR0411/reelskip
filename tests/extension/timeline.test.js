@@ -11,10 +11,14 @@ function fixture() {
       this.dataset = {};
       this.children = [];
       this.isConnected = true;
+      this.handlers = new Map();
     }
     append(node) {
       this.children.push(node);
       node.parent = this;
+    }
+    addEventListener(type, handler) {
+      this.handlers.set(type, handler);
     }
     replaceChildren() {
       for (const child of this.children) {
@@ -55,6 +59,8 @@ function fixture() {
     main,
     mini,
     video,
+    document,
+    sandbox,
     timeline,
     record,
     replaceMain() {
@@ -135,4 +141,44 @@ test("marker colour encodes confidence and manual corrections", () => {
   assert.match(markers[1].style.cssText, /#f6a817/);
   assert.match(markers[2].style.cssText, /#079ed1/);
   assert.equal(markers[2].dataset.manual, "true");
+});
+
+test("outline sections draw clickable chapter ticks beside the ad bands", () => {
+  const f = fixture();
+  const calls = [];
+  const timeline = new f.sandbox.SkipAdTimeline(f.document, {
+    onSection: (index) => calls.push(index),
+  });
+  const record = {
+    key: "outline",
+    createdAt: 1,
+    video: { duration: 200 },
+    segments: [{ start: 50, end: 60, brand: "测试" }],
+    sections: [
+      { start: 0, end: 49, title: "开场", summary: "开场" },
+      { start: 60, end: 199, title: "正题", summary: "正题" },
+    ],
+  };
+  timeline.sync(record, f.video);
+  const children = f.main.children[0].children;
+  assert.equal(children.length, 3);
+  const ticks = children.filter((node) => node.className === "skipad-native-section");
+  assert.equal(ticks.length, 2);
+  assert.equal(ticks[0].style.left, "0%");
+  assert.equal(ticks[1].style.left, "30%");
+  assert.equal(ticks[1].dataset.index, "1");
+  assert.equal(ticks[1].title, "1:00 正题");
+  // The hit area is wider than the 2px line so the tick stays clickable.
+  assert.match(ticks[0].style.cssText, /pointer-events:auto/);
+  assert.match(ticks[0].children[0].style.cssText, /width:2px/);
+  // A synthetic click must be ignored; only a real one may seek.
+  ticks[1].handlers.get("click")({ isTrusted: false, stopPropagation() {} });
+  assert.deepEqual(calls, []);
+  ticks[1].handlers.get("click")({ isTrusted: true, stopPropagation() {} });
+  assert.deepEqual(calls, [1]);
+  // Section-only records still render: an outline with zero ads keeps its ticks.
+  timeline.sync({ ...record, segments: [] }, f.video, []);
+  assert.equal(f.main.children[0].children.length, 2);
+  timeline.sync(null, f.video);
+  assert.equal(f.main.children.length, 0);
 });

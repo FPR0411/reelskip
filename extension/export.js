@@ -86,6 +86,22 @@
     return [header.map(csvCell).join(","), ...rows.map((row) => row.join(","))].join("\n");
   }
 
+  // CSV of outline sections for spreadsheets: index, start, end, title, summary.
+  function sectionsToCsv(sections) {
+    if (!Array.isArray(sections)) {
+      fail("EXPORT", "分段提纲结构异常。");
+    }
+    const header = ["序号", "开始(秒)", "结束(秒)", "标题", "摘要"];
+    const rows = sections.map((section, index) => {
+      const start = Number(section.start) || 0;
+      const end = Number(section.end) || 0;
+      return [index + 1, start.toFixed(2), end.toFixed(2), section.title, section.summary].map(
+        csvCell,
+      );
+    });
+    return [header.map(csvCell).join(","), ...rows.map((row) => row.join(","))].join("\n");
+  }
+
   // Structured JSON document bundling video meta, markers and (optionally) the transcript.
   // `now` (a Date or ms timestamp) is only included when supplied, keeping output deterministic.
   function buildExport(record, { cues = null, now = null } = {}) {
@@ -107,6 +123,15 @@
         reason: segment.reason,
       })),
     };
+    // Outline mode adds a section list; ad-only records keep the original document shape.
+    if (Array.isArray(record.sections) && record.sections.length) {
+      document.sections = record.sections.map((section) => ({
+        start: section.start,
+        end: section.end,
+        title: section.title,
+        summary: section.summary,
+      }));
+    }
     if (Array.isArray(cues)) {
       document.transcript = cues.map((cue) => ({
         from: cue.from,
@@ -117,5 +142,12 @@
     return document;
   }
 
-  globalThis.SkipAdExport = { stamp, cuesToSrt, cuesToText, segmentsToCsv, buildExport };
+  globalThis.SkipAdExport = {
+    stamp,
+    cuesToSrt,
+    cuesToText,
+    segmentsToCsv,
+    sectionsToCsv,
+    buildExport,
+  };
 })();

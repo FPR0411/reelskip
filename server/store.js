@@ -44,14 +44,6 @@ export class CacheStore {
           active,
           created_at DESC
         );
-      CREATE TABLE IF NOT EXISTS transcripts (
-        transcript_key TEXT PRIMARY KEY,
-        id TEXT NOT NULL UNIQUE,
-        request_hash TEXT NOT NULL UNIQUE,
-        payload TEXT NOT NULL,
-        created_at INTEGER NOT NULL,
-        review_status TEXT NOT NULL DEFAULT 'unreviewed'
-      );
     `);
     this.nextCleanup = 0;
     this.publicStatsCache = null;
@@ -152,6 +144,10 @@ export class CacheStore {
       model: payload.model,
       prompt_version: payload.prompt_version,
       labels: payload.labels,
+      // Outline records publish their section list next to the ad labels. Ad-only
+      // records leave both fields empty so their response shape stays familiar.
+      topic: payload.topic || "",
+      sections: Array.isArray(payload.sections) ? payload.sections : [],
     };
   }
 
@@ -185,6 +181,14 @@ export class CacheStore {
         reason: label.reason ?? "",
       };
     });
+    const sections = Array.isArray(payload.sections)
+      ? payload.sections.map((section) => ({
+          start: section.start,
+          end: section.end,
+          title: section.title,
+          summary: section.summary,
+        }))
+      : [];
     return {
       schema_version: 1,
       status: "published",
@@ -194,42 +198,8 @@ export class CacheStore {
       summary: payload.labels?.summary || "",
       topic: payload.topic || "",
       segments,
+      sections,
     };
-  }
-
-  saveTranscript(transcriptKey, requestHash, payload, ip, now) {
-    return this.transaction(() => {
-      const previous = this.db
-        .prepare("SELECT id FROM transcripts WHERE transcript_key = ?")
-        .get(transcriptKey);
-      if (previous) {
-        return {
-          created: false,
-          receipt: { schema_version: 1, status: "accepted", submission_id: previous.id },
-        };
-      }
-      const id = randomUUID();
-      this.db
-        .prepare(
-          "INSERT INTO transcripts(transcript_key, id, request_hash, payload, created_at) VALUES (?, ?, ?, ?, ?)",
-        )
-        .run(transcriptKey, id, requestHash, JSON.stringify(payload), now);
-      this.db
-        .prepare("UPDATE ip_counts SET stored = stored + 1 WHERE ip = ? AND day = ?")
-        .run(ip, Math.floor(now / DAY_MS));
-      return {
-        created: true,
-        receipt: { schema_version: 1, status: "accepted", submission_id: id },
-      };
-    });
-  }
-
-  transcriptStats() {
-    return this.db
-      .prepare(
-        "SELECT COUNT(*) AS transcripts, COUNT(DISTINCT json_extract(payload, '$.video.bvid')) AS videos, MAX(created_at) AS latest_at FROM transcripts",
-      )
-      .get();
   }
 
   publicStats(now = Date.now()) {

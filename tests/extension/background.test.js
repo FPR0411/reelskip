@@ -82,7 +82,7 @@ test("background startup, sender checks and network-error response preserve secr
     );
     assert.equal(fetchCalls, 1);
     const ui = { id: "test-extension", url: "chrome-extension://test-extension/options.html" };
-    assert.equal(data.settingsVersion, 5);
+    assert.equal(data.settingsVersion, 6);
     assert.equal((await request({ type: "GET_SETTINGS" }, ui)).data.hasSharedToken, true);
     const changedOrigin = await request(
       {
@@ -91,7 +91,6 @@ test("background startup, sender checks and network-error response preserve secr
           sharedBaseUrl: "https://another.example.com",
           sharedRead: false,
           sharedUpload: false,
-          asrUpload: false,
         },
       },
       ui,

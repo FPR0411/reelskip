@@ -25,7 +25,8 @@ try {
             if ($entry.FullName.Contains('\') -or $entry.FullName.StartsWith('/') -or $entry.FullName.Split('/').Contains('..')) {
                 throw "Unsafe archive path: $($entry.FullName)"
             }
-            $legalNotices = @('LICENSE', 'ONNXRUNTIME-LICENSE', 'ONNXRUNTIME-NOTICES', 'SILERO-LICENSE', 'FUNASR-MODEL-LICENSE')
+            # LICENSE-UPSTREAM keeps the MIT terms of the project this fork derives from.
+            $legalNotices = @('LICENSE', 'LICENSE-UPSTREAM', 'ONNXRUNTIME-LICENSE', 'ONNXRUNTIME-NOTICES', 'SILERO-LICENSE', 'FUNASR-MODEL-LICENSE')
             if ($entry.Name -ne '' -and $entry.Name -notin $legalNotices -and $entry.FullName -notmatch '\.(js|html|css|json|png|svg|wasm|bin|md|txt)$') {
                 throw "Unexpected archive file: $($entry.FullName)"
             }

@@ -29,7 +29,7 @@ async function modelPermission(id) {
     !(await chrome.permissions.contains(permission)) &&
     !(await chrome.permissions.request(permission))
   ) {
-    throw new Error("请授权所选下载源的域名后重试，或选择SkipAd本站。");
+    throw new Error("请授权所选下载源的域名后重试，或换用另一个下载源。");
   }
 }
 const stopModelSettings = bindModelSettings(document, modelCache, {
@@ -92,13 +92,13 @@ function showSettings(settings) {
     ["consent", "consent"],
     ["auto-analyze", "autoAnalyze"],
     ["auto-skip", "autoSkip"],
+    ["outline-enabled", "outlineEnabled"],
     ["danmaku-skip", "danmakuSkip"],
     ["filter-enabled", "filterEnabled"],
     ["shared-read", "sharedRead"],
     ["shared-upload", "sharedUpload"],
     ["auto-upload", "autoUpload"],
     ["asr-enabled", "asrEnabled"],
-    ["asr-upload", "asrUpload"],
     ["short-exempt", "shortVideoExempt"],
   ]) {
     $(id).checked = settings[field];
@@ -149,13 +149,13 @@ const fields = [
   ["consent", "consent", "switch"],
   ["auto-analyze", "autoAnalyze", "switch"],
   ["auto-skip", "autoSkip", "switch"],
+  ["outline-enabled", "outlineEnabled", "switch"],
   ["danmaku-skip", "danmakuSkip", "switch"],
   ["filter-enabled", "filterEnabled", "switch"],
   ["shared-read", "sharedRead", "switch"],
   ["shared-upload", "sharedUpload", "switch"],
   ["auto-upload", "autoUpload", "switch"],
   ["asr-enabled", "asrEnabled", "switch"],
-  ["asr-upload", "asrUpload", "switch"],
   ["short-exempt", "shortVideoExempt", "switch"],
   ["threshold", "confidenceThreshold", "number"],
   ["asr-concurrency", "asrConcurrency", "number"],
@@ -220,10 +220,7 @@ for (const [id, field, kind] of fields) {
       if (field === "apiBaseUrl") {
         await apiPermission(patch.apiBaseUrl);
       }
-      if (
-        field === "sharedBaseUrl" ||
-        (["sharedRead", "sharedUpload", "asrUpload"].includes(field) && value)
-      ) {
+      if (field === "sharedBaseUrl" || (["sharedRead", "sharedUpload"].includes(field) && value)) {
         const origin = patch.sharedBaseUrl || current.sharedBaseUrl;
         if (!origin) {
           throw new Error("请填写共享服务域名。");

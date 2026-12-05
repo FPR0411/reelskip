@@ -1,4 +1,4 @@
-import { assert, validateLabels } from "./core.js";
+import { assert, validateLabels, validateOutlineSections } from "./core.js";
 
 const MAX_OUTPUT_CHARACTERS = 64000;
 const ESCAPES = Object.freeze({ "\\": "\\", "|": "|", n: "\n", r: "\r" });
@@ -137,4 +137,65 @@ export function parseAdBlocksOutput(context, text, options = {}) {
   });
   // Reuse the established identity, confidence and timestamp checks; preserve each block boundary.
   return { ...parseModelOutput(context, lines.join("\n") || "NONE", options), explanation: data };
+}
+
+// Outline mode returns one JSON carrying both the whole-video sections and the ad blocks.
+// The ad half is validated by the very same path as ad-only mode, so both modes share one
+// segment contract and a single set of skip/confidence rules.
+export function parseOutlineOutput(context, text, options = {}) {
+  assert(
+    typeof text === "string" && text.trim() && text.length <= MAX_OUTPUT_CHARACTERS,
+    "OUTPUT",
+    "模型返回的JSON为空或超过上限。",
+  );
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    assert(false, "OUTPUT", "模型返回的JSON格式异常。");
+  }
+  assert(
+    data &&
+      !Array.isArray(data) &&
+      typeof data.topic === "string" &&
+      data.topic.length <= 4000 &&
+      Array.isArray(data.sections) &&
+      Array.isArray(data.ads) &&
+      data.ads.length <= Math.min(50, context.cues.length),
+    "OUTPUT",
+    "模型主题、分段或广告格式异常。",
+  );
+  const escape = (value) =>
+    value.replaceAll("\\", "\\\\").replaceAll("|", "\\|").replaceAll("\n", "\\n");
+  let next = options.startId ?? 1;
+  const last = options.endId ?? context.cues.length;
+  const lines = data.ads.map((block) => {
+    // Some providers echo the ad-only schema and keep `type`; accept it but never require it.
+    assert(
+      block && (block.type === undefined || block.type === "ad"),
+      "OUTPUT",
+      "广告结果只应包含ad分段。",
+    );
+    assert(
+      Number.isSafeInteger(block.start) &&
+        Number.isSafeInteger(block.end) &&
+        block.start >= next &&
+        block.end >= block.start &&
+        block.end <= last,
+      "OUTPUT",
+      "广告编号应有序、互不重叠且位于字幕范围内。",
+    );
+    assert(
+      typeof block.subject === "string" &&
+        typeof block.reason === "string" &&
+        typeof block.confidence === "number",
+      "OUTPUT",
+      "广告品牌、理由或评分格式异常。",
+    );
+    next = block.end + 1;
+    return `${block.start}|${block.end}|${escape(block.subject)}|${escape(block.reason)}|${block.confidence}`;
+  });
+  const ads = parseModelOutput(context, lines.join("\n") || "NONE", options);
+  const sections = validateOutlineSections(context, data.sections, ads.segments);
+  return { ...ads, sections, explanation: data };
 }
