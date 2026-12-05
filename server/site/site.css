@@ -680,8 +680,9 @@ dd {
     padding-bottom: 27px;
   }
   h1 {
-    font-size: 27px;
-    letter-spacing: -0.5px;
+    /* The hero keeps the icon inline, so the title has ~236px: 9 CJK glyphs must fit unbroken. */
+    font-size: 23px;
+    letter-spacing: -0.4px;
   }
   .lead {
     font-size: 15px;
