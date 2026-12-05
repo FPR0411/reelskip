@@ -1,5 +1,5 @@
 param(
-    [string]$SshTarget = 'root@cache.example.com',
+    [string]$SshTarget = $env:SKIPAD_SSH_TARGET,
     [string]$ExtensionArchive = ''
 )
 

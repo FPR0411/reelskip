@@ -29,8 +29,8 @@
 ## 目标机器
 
 - 服务域名：`skipad.example.com`
-- SSH：`root@cache.example.com`，使用本机已信任的服务器主机密钥。
-- DNS：该子域名由泛域名解析指向 `cache.example.com`。
+- SSH：通过 `SKIPAD_SSH_TARGET` 环境变量或部署脚本的 `-SshTarget` 参数传入（形如 `root@<server-address>`），使用本机已信任的服务器主机密钥。
+- DNS：该子域名由泛域名解析指向同一台服务器。
 - 2026-09-29 只读检查：OpenCloudOS 9.4、x86_64、4 核、约 8GB 内存；可用内存约 1.7GB、磁盘余量约 29GB。
 - 已有环境：Docker 29.3.1、Docker Compose 2.32.1、宿主机 Nginx 1.26.3、`/root/.acme.sh/acme.sh` 及其续期 cron。
 

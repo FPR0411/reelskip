@@ -2,7 +2,10 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { LabData, importSnapshot, saveJson } from "./data.js";
 
-export async function exportOnline(db = new LabData(), target = "root@cache.example.com") {
+export async function exportOnline(
+  db = new LabData(),
+  target = process.env.SKIPAD_SSH_TARGET || "",
+) {
   if (!/^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$/.test(target)) {
     throw new Error("SSH目标格式异常。");
   }

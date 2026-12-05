@@ -1,4 +1,4 @@
-param([string]$SshTarget = 'root@cache.example.com')
+param([string]$SshTarget = $env:SKIPAD_SSH_TARGET)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot

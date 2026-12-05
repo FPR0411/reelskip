@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)][string]$ModelFile,
-    [string]$SshTarget = 'root@cache.example.com'
+    [string]$SshTarget = $env:SKIPAD_SSH_TARGET
 )
 
 $ErrorActionPreference = 'Stop'
