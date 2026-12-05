@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $tempRoot = Join-Path $projectRoot '.tmp'
 $sshOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'StrictHostKeyChecking=yes')
+if (-not $SshTarget) { throw 'Set SKIPAD_SSH_TARGET (or pass -SshTarget) to the deployment host, for example root@example.com.' }
 if ($SshTarget -notmatch '^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$') { throw 'Invalid SSH target.' }
 
 Push-Location $projectRoot
