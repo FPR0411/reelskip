@@ -565,6 +565,82 @@ dd {
   font-size: 12px;
   white-space: nowrap;
 }
+/* Visual refinement: the hero becomes a surface of its own, cards gain depth, and
+   section headings get a single accent bar so the page reads top-down at a glance. */
+.intro {
+  position: relative;
+  margin-top: 34px;
+  padding: 48px 40px 36px;
+  border: 1px solid #dbe8fb;
+  border-radius: 22px;
+  background:
+    radial-gradient(115% 130% at 100% 0%, #e6f0ff 0%, rgba(230, 240, 255, 0) 60%),
+    linear-gradient(180deg, #ffffff 0%, #f7fbff 100%);
+  box-shadow: 0 24px 50px -42px rgba(23, 46, 77, 0.55);
+}
+.intro::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  border-radius: 22px 22px 0 0;
+  background: linear-gradient(90deg, #245fd5 0%, #7caceb 55%, rgba(124, 172, 235, 0) 100%);
+}
+.intro .lead {
+  color: #2b4362;
+}
+.download {
+  background: linear-gradient(180deg, #2f6bf0 0%, #1f52c9 100%);
+  border-color: #1f52c9;
+  box-shadow: 0 10px 22px -14px rgba(37, 99, 235, 0.95);
+}
+.download:hover {
+  background: linear-gradient(180deg, #2a63e6 0%, #1a49b8 100%);
+}
+.section,
+.screenshots {
+  box-shadow: 0 20px 44px -40px rgba(23, 46, 77, 0.5);
+}
+.cache-statistics {
+  background: linear-gradient(135deg, #e9f2ff 0%, #f8fbff 100%);
+  box-shadow: 0 20px 44px -40px rgba(23, 46, 77, 0.5);
+}
+.cache-statistics dd {
+  color: #1b4a8f;
+}
+.section > h2,
+.screenshots > h2 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.section > h2::before,
+.screenshots > h2::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 19px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #245fd5 0%, #8fbcf0 100%);
+}
+.features > div {
+  grid-template-columns: 168px 1fr;
+  padding-block: 13px;
+  border-top: 1px solid #eef3fa;
+}
+.features > div:first-child {
+  border-top: 0;
+}
+.steps li::marker {
+  color: #245fd5;
+  font-weight: 650;
+}
+.demo-result {
+  box-shadow: 0 16px 34px -32px rgba(23, 46, 77, 0.55);
+}
+.install-panel {
+  padding-bottom: 10px;
+}
 @media (max-width: 600px) {
   .wrap {
     padding-inline: 20px;
@@ -616,6 +692,14 @@ dd {
   }
   .intro > p.release-note {
     font-size: 11px;
+  }
+  .intro {
+    margin-top: 20px;
+    padding: 30px 20px 24px;
+    border-radius: 16px;
+  }
+  .intro::before {
+    border-radius: 16px 16px 0 0;
   }
   .features > div {
     display: block;
