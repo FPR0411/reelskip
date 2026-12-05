@@ -5,11 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="SkipAd 使用字幕和 AI 识别 B站恰饭片段，提供进度条标记、自动跳过和共享缓存。"
+      content="SkipAd 用 AI 读取页面字幕，识别视频中的植入广告，在原生进度条上标记并按需跳过，支持本地与共享缓存。"
     />
     <meta name="theme-color" content="#f2f7ff" />
-    <meta property="og:title" content="SkipAd — B站植入广告跳过插件" />
-    <meta property="og:description" content="选择 Chrome 扩展，用 AI 识别并自动跳过恰饭片段。" />
+    <meta property="og:title" content="SkipAd — 流媒体广告跳过扩展" />
+    <meta
+      property="og:description"
+      content="Chrome 扩展：用你自己的 AI 服务识别并自动跳过视频中的广告片段。"
+    />
     <meta
       property="og:image"
       content="https://skipad.example.com/assets/auto-skip.png?v={{ASSET_VERSION}}"
@@ -19,7 +22,7 @@
     <link rel="stylesheet" href="/site.css?v={{ASSET_VERSION}}" />
     <script src="/stats.js?v={{ASSET_VERSION}}" defer></script>
     <script src="/assets/navigation.js?v={{ASSET_VERSION}}" defer></script>
-    <title>SkipAd — B站植入广告跳过插件</title>
+    <title>SkipAd — 流媒体广告跳过扩展</title>
   </head>
   <body class="home-page">
     <a class="skip-link" href="#main">跳到正文</a>
@@ -100,7 +103,7 @@
           <div class="intro-heading">
             <div>
               <p class="eyebrow">SKIPAD / 浏览器工具</p>
-              <h1 id="overview-title">B站植入广告跳过插件</h1>
+              <h1 id="overview-title">流媒体广告跳过扩展</h1>
             </div>
             <img
               class="intro-icon"
@@ -238,7 +241,7 @@
             <a href="/assets/auto-skip.png?v={{ASSET_VERSION}}" aria-label="查看自动跳过效果原图"
               ><img
                 src="/assets/auto-skip.png?v={{ASSET_VERSION}}"
-                alt="实际 B站播放器截图，进度条显示广告区间，播放位置已跳到区间之后"
+                alt="实际播放器截图，进度条显示广告区间，播放位置已跳到区间之后"
                 width="805"
                 height="532"
                 decoding="async"
@@ -251,7 +254,7 @@
               <a href="/assets/ad-markers.png?v={{ASSET_VERSION}}" aria-label="查看广告标记原图"
                 ><img
                   src="/assets/ad-markers.png?v={{ASSET_VERSION}}"
-                  alt="实际 B站播放器截图，金色广告区间为 02:46.9 至 03:22.7"
+                  alt="实际播放器截图，金色广告区间为 02:46.9 至 03:22.7"
                   width="805"
                   height="532"
                   loading="lazy"

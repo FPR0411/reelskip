@@ -110,7 +110,7 @@ test("site download links match extension settings", async () => {
   assert.match(home, /chrome:\/\/extensions/);
   assert.match(home, /默认上传/);
   assert.match(home, /单独关闭自动上传/);
-  assert.match(home, /<h1 id="overview-title">B站植入广告跳过插件<\/h1>/);
+  assert.match(home, /<h1 id="overview-title">流媒体广告跳过扩展<\/h1>/);
   assert.match(home, /实际效果/);
   assert.equal(/工作方式示意|把时间，|观看节奏|把注意力/.test(home), false);
 });
