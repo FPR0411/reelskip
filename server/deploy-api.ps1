@@ -12,7 +12,7 @@ try {
     if ($LASTEXITCODE -ne 0 -or $previous -notmatch '^/srv/reelskip/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$') { throw 'Unexpected current release.' }
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $archive = Join-Path $projectRoot ".tmp/reelskip-api-$stamp.tar.gz"
-    $files = @('server/app.js', 'server/badges.js', 'server/config.js', 'server/healthcheck.js', 'server/index.js', 'server/store.js', 'server/validation.js', 'server/deploy/nginx.conf', 'server/site/privacy.html')
+    $files = @('server/app.js', 'server/badges.js', 'server/config.js', 'server/consensus-store.js', 'server/healthcheck.js', 'server/index.js', 'server/store.js', 'server/validation.js', 'server/deploy/nginx.conf', 'server/site/privacy.html')
     tar.exe -czf $archive @files
     if ($LASTEXITCODE -ne 0) { throw 'Archive creation failed.' }
     $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()

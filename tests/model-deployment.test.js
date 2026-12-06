@@ -55,3 +55,10 @@ test("both deployment packages include the badge module required by the cache AP
     assert.ok(text.includes("server/badges.js"), file);
   }
 });
+
+test("all server deployment packages include the consensus store module", async () => {
+  for (const file of ["deploy.ps1", "deploy-api.ps1", "deploy/api.sh"]) {
+    const text = await readFile(new URL(`../server/${file}`, import.meta.url), "utf8");
+    assert.ok(text.includes("server/consensus-store.js"), file);
+  }
+});

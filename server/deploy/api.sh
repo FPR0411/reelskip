@@ -22,7 +22,7 @@ next_link="$root/current-$release_id.next"
 [[ ! -e $release_dir && ! -e $backup_dir && ! -e $next_link && ! -L $next_link ]]
 while IFS= read -r file; do
     case "$file" in
-        server/app.js|server/badges.js|server/config.js|server/healthcheck.js|server/index.js|server/store.js|server/validation.js|server/deploy/nginx.conf|server/site/privacy.html) ;;
+        server/app.js|server/badges.js|server/config.js|server/consensus-store.js|server/healthcheck.js|server/index.js|server/store.js|server/validation.js|server/deploy/nginx.conf|server/site/privacy.html) ;;
         *) echo "Unexpected archive path: $file" >&2; exit 1 ;;
     esac
 done < <(tar -tzf "$bundle")
