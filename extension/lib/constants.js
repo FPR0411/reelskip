@@ -1,5 +1,5 @@
 export const MODEL = "deepseek-flash";
-export const BUILD_VERSION = "0.1.4";
+export const BUILD_VERSION = "0.1.5";
 export const SETTINGS_VERSION = 7;
 export const DEFAULT_SHARED_URL = "https://reelskip.stackferry.xyz";
 // Hosts that earlier builds shipped as the built-in service. None of them answers
