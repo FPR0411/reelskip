@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     一键发布 ReelSkip 新版本：打包扩展、构建官网、创建 GitHub Release 并上传全部资产。
 
@@ -57,7 +57,10 @@ try {
     $versionedZip = ($archiveLine -replace '^Archive:\s*', '').Trim()
 
     # 2. 稳定命名的扩展包（更新通道固定用它）
+    # The writer refuses to overwrite, so clear the previous build first: a rerun
+    # after a failed upload has to rebuild the same stable name.
     $stableZip = Join-Path $projectRoot "dist\reelskip-extension.zip"
+    if (Test-Path -LiteralPath $stableZip) { Remove-Item -LiteralPath $stableZip -Force }
     & "$PSScriptRoot\write-extension-zip.ps1" -ExtensionRoot (Join-Path $projectRoot "extension") -ArchivePath $stableZip
 
     # 3. 构建官网并打成 site ZIP
@@ -87,7 +90,11 @@ try {
     } catch {
         $existing = $null
     }
-    $body = Get-Content -LiteralPath $Notes -Raw -Encoding UTF8
+    # Get-Content -Raw attaches PSPath notes properties, and ConvertTo-Json then
+    # serialises the note as an object instead of a string, so read the bytes
+    # directly to keep the payload a plain UTF-8 string.
+    $notesPath = if ([System.IO.Path]::IsPathRooted($Notes)) { $Notes } else { Join-Path $projectRoot $Notes }
+    $body = [System.IO.File]::ReadAllText($notesPath, [System.Text.UTF8Encoding]::new($false))
     $payload = @{ tag_name = $tag; name = "ReelSkip $version"; body = $body; prerelease = [bool]$Prerelease; draft = $false } | ConvertTo-Json -Depth 5
     $payloadFile = Join-Path $env:TEMP "reelskip-release-payload.json"
     [System.IO.File]::WriteAllText($payloadFile, $payload, [System.Text.UTF8Encoding]::new($false))
