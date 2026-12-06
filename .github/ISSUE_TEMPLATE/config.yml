@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/FPR0411/reelskip/security/advisories/new
+    about: 安全漏洞请私密报告，不要公开密钥、私人数据或可用攻击细节。

@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
+  release:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      PSExecutionPolicyPreference: Bypass
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Validate tag, ancestry and release notes
+        id: version
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Release commit must belong to main.' }
+          $version = node scripts/check-release-tag.mjs $env:GITHUB_REF_NAME
+          if ($LASTEXITCODE -ne 0) { throw 'Release tag validation failed.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build extension, website and fixed-identity CRX
+        env:
+          CRX_KEY_PEM: ${{ secrets.REELSKIP_CRX_KEY_PEM }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if (-not $env:CRX_KEY_PEM) { throw 'Configure REELSKIP_CRX_KEY_PEM; never generate a new release key.' }
+          $keyPath = Join-Path $env:RUNNER_TEMP 'reelskip-release.pem'
+          try {
+            [System.IO.File]::WriteAllText($keyPath, $env:CRX_KEY_PEM)
+            & ./scripts/package-extension.ps1
+            if ($LASTEXITCODE -ne 0) { throw 'Extension packaging failed.' }
+            $zip = Get-ChildItem dist/reelskip-*.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if (-not $zip) { throw 'Extension ZIP was not created.' }
+            Copy-Item $zip.FullName dist/reelskip-extension.zip
+            node scripts/build-site.js $zip.FullName
+            if ($LASTEXITCODE -ne 0) { throw 'Website build failed.' }
+            Compress-Archive -Path .tmp/site-build/site/* -DestinationPath "dist/reelskip-$env:VERSION-site.zip"
+            node scripts/make-crx.mjs $zip.FullName "dist/reelskip-$env:VERSION.crx" $keyPath
+            if ($LASTEXITCODE -ne 0) { throw 'CRX build failed.' }
+            $lines = Get-ChildItem dist -File | Where-Object Extension -in '.zip', '.crx' | ForEach-Object {
+              $digest = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$digest  $($_.Name)"
+            }
+            [System.IO.File]::WriteAllText((Join-Path $PWD 'dist/checksums.sha256'), ($lines -join "`n") + "`n")
+          } finally {
+            if (Test-Path -LiteralPath $keyPath) { Remove-Item -LiteralPath $keyPath -Force }
+          }
+      - name: Publish prerelease without replacing existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $assets = @(Get-ChildItem dist -File | Where-Object { $_.Extension -in '.zip', '.crx' -or $_.Name -eq 'checksums.sha256' } | ForEach-Object FullName)
+          if ($assets.Count -ne 5) { throw 'Expected four release artifacts plus checksums.' }
+          gh release create $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --title "ReelSkip $env:VERSION beta" --notes-file "docs/releases/$env:VERSION.md" @assets
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release publication failed; existing releases are never overwritten.' }

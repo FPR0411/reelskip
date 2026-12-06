@@ -6,6 +6,8 @@
 ## 使用与开发
 
 - [本地Prompt评测环境](../prompt/README.md)：`prompt/`下的614份有效字幕、三项指标、并发试跑及新旧Prompt回归对比。
+- [贡献与自动发布流程](../.github/CONTRIBUTING.md)
+- [安全漏洞私密报告](../.github/SECURITY.md)
 - [Chrome 扩展安装、架构和开发说明](extension.md)
 - [共享缓存 API 协议](shared-cache-api.md)
 - [后端运行与管理](../server/README.md)

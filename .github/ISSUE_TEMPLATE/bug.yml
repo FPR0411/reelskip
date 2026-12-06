@@ -1,0 +1,26 @@
+name: Bug report
+description: 报告可复现的问题，请勿附带密钥、Cookie 或完整私人字幕。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: 安全漏洞请通过 Security 私密报告，不要公开利用细节。请先搜索现有 issue。
+  - type: input
+    id: version
+    attributes:
+      label: ReelSkip / browser / OS version
+      placeholder: 0.1.x beta / Chromium 版本 / 系统版本
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤、预期结果与实际结果
+      description: 尽量使用公开测试视频，说明分 P、时间位置和相关开关。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 脱敏后的错误码或截图
+      description: 请删除 API Key、Cookie、令牌、私人字幕和个人信息。

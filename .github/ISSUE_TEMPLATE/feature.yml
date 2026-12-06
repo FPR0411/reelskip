@@ -1,0 +1,18 @@
+name: Feature request
+description: 描述一个具体使用场景和最小改进。
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决什么问题？
+      description: 描述实际场景，避免提供私人数据。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的行为与替代办法
+      description: 说明成功时应该观察到什么，以及现有功能为什么不够。
+    validations:
+      required: true

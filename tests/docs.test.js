@@ -36,7 +36,7 @@ test("root Markdown stays minimal and maintained documentation links resolve", a
       }
     }
   }
-  for (const directory of ["docs", "server", "store", "prompt"]) {
+  for (const directory of ["docs", "server", "store", "prompt", ".github"]) {
     await collect(path.join(root, directory));
   }
   for (const file of files) {
