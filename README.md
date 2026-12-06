@@ -35,7 +35,7 @@
 
 ![ReelSkip 在页面原生进度条标记广告区间](server/site/assets/ad-markers.png)
 
-打开 [示例视频](https://www.bilibili.com/video/BV1Lmd2BAEad/) 体验共享缓存与跳过。
+打开 [示例视频](https://www.bilibili.com/video/BV117tb6hEd3/) 体验共享缓存与跳过。
 
 ## 功能
 
