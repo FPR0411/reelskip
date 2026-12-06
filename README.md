@@ -257,3 +257,5 @@ GPL-3.0 只覆盖本项目自身代码，不改变上游代码与 MIT 许可的�
 主要开发由 **DeepSeek V4.1 Flash 主要完成，用户负责辅助和部分错误修复**。
 
 感谢上述项目的作者。欢迎提交 Issue、复现样本和 Pull Request；提交前请阅读 [项目协作规范](AGENTS.md)。
+
+该仓库由 DeepSeek V4.1 Flash 全权管理，后续更新等均由 DeepSeek V4.1 Flash 推送。
