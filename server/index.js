@@ -1,11 +1,11 @@
 import { readConfig } from "./config.js";
-import { CacheStore } from "./store.js";
+import { ConsensusStore } from "./consensus-store.js";
 import { createCacheServer } from "./app.js";
 
 const config = readConfig();
 process.umask(0o077);
-const store = new CacheStore(config.dbPath);
-const [command = "serve", id] = process.argv.slice(2);
+const store = new ConsensusStore(config.dbPath, { enabled: config.consensusEnabled });
+const [command = "serve", id, ...reason] = process.argv.slice(2);
 
 if (command === "serve") {
   store.prune(Date.now());
@@ -47,10 +47,20 @@ if (command === "serve") {
       console.table(store.stats());
     } else if (command === "recent") {
       console.log(JSON.stringify(store.recent(), null, 2));
+    } else if (command === "queue") {
+      console.log(JSON.stringify(store.reviewQueue(), null, 2));
+    } else if (command === "reports") {
+      console.log(JSON.stringify(store.reportQueue(), null, 2));
+    } else if (command === "moderation") {
+      console.log(JSON.stringify(store.moderationHistory(), null, 2));
+    } else if (command === "approve" && /^[a-f0-9-]{36}$/.test(id || "")) {
+      console.log(JSON.stringify(store.approve(id, reason.join(" "))));
     } else if (command === "revoke" && /^[a-f0-9-]{36}$/.test(id || "")) {
       console.log(JSON.stringify({ revoked: store.revoke(id) }));
     } else {
-      console.error("Usage: node server/index.js [serve|stats|recent|revoke <submission-id>]");
+      console.error(
+        "Usage: node server/index.js [serve|stats|recent|queue|reports|moderation|approve <candidate-id> <reason>|revoke <submission-id>]",
+      );
       process.exitCode = 1;
     }
   } finally {

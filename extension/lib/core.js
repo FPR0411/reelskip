@@ -491,6 +491,7 @@ export function publicRecord(record, source = record.source) {
     video_key: record.video_key,
     transcript_sha256: record.transcript_sha256,
     source,
+    sharedSource: ["shared", "shared-cache"].includes(record.source),
     summary: record.summary,
     segments: record.segments,
     // Outline mode only: the whole-video section list. Absent for ad-only records.
@@ -557,6 +558,9 @@ export function compactRecord(record) {
     source: record.source,
     elapsedMs: record.elapsedMs || 0,
   };
+  if (record.reportOriginal) {
+    compact.reportOriginal = { ...record.reportOriginal };
+  }
   if (record.manual) {
     compact.manual = true;
     compact.editedAt = record.editedAt;
@@ -631,6 +635,7 @@ export function expandRecord(row) {
     source: row.source,
     usage: row.usage ?? null,
     elapsedMs: row.elapsedMs || 0,
+    ...(row.reportOriginal ? { reportOriginal: { ...row.reportOriginal } } : {}),
     ...(row.manual ? { manual: true, editedAt: row.editedAt } : {}),
   };
 }

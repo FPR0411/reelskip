@@ -825,6 +825,9 @@ test("server defaults isolate credentials and explicitly configure proxy trust",
   assert.equal(config.host, "127.0.0.1");
   assert.equal(config.port, 8788);
   assert.equal(config.token, "");
+  assert.equal(config.consensusEnabled, false);
+  assert.equal(readConfig({ REELSKIP_CONSENSUS_ENABLED: "true" }).consensusEnabled, true);
+  assert.equal(readConfig({ REELSKIP_CONSENSUS_ENABLED: "TRUE" }).consensusEnabled, false);
   assert.deepEqual(config.trustedProxies, []);
   assert.throws(() => readConfig({ REELSKIP_PORT: "123junk" }));
   assert.throws(() => readConfig({ REELSKIP_SHARED_TOKEN: "too-short" }));

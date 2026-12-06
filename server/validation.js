@@ -140,6 +140,22 @@ export function validateVideoQuery(searchParams) {
   return { bvid, page: Number(page) };
 }
 
+export function validateReport(body, idempotencyKey) {
+  exactKeys(body, ["original", "candidate"]);
+  const keys = ["bvid", "page", "cid", "transcript_sha256", "model", "prompt_version"];
+  exactKeys(body.original, keys);
+  validateIdentity(body.original);
+  requireValue(payloadHash(body) === idempotencyKey, "报告指纹与内容不一致。");
+  const candidateKey = validateCandidate(body.candidate, payloadHash(body.candidate));
+  const video = body.candidate.video;
+  requireValue(
+    ["bvid", "page", "cid"].every((key) => video[key] === body.original[key]) &&
+      body.candidate.transcript_sha256 === body.original.transcript_sha256,
+    "纠错候选必须属于同一视频分P和字幕版本。",
+  );
+  return { originalKey: cacheIdentity(body.original), candidateKey };
+}
+
 export function validateCandidate(payload, idempotencyKey) {
   // Two shapes share one endpoint: ad-only payloads (unchanged since v1) and
   // outline payloads that add topic + sections. Anything else is rejected.

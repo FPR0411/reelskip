@@ -636,6 +636,35 @@ export class AnalysisService {
       metrics: await this.metrics(context),
     };
   }
+  async reportError(input, key) {
+    const settings = await this.settings();
+    assert(settings.sharedUpload, "SHARED_DISABLED", "报告错误需要开启共享上传。");
+    assert(
+      settings.consent && settings.apiKey,
+      "CONSENT",
+      "报告错误会重新调用 AI，请先配置 API Key 并授权字幕发送。",
+    );
+    assert(!this.inflight.has(this.route(input)), "BUSY", "当前视频仍在处理中，请完成后重试。");
+    const record = await this.db.get("records", key);
+    assert(
+      record &&
+        record.video.bvid === identity(input).bvid &&
+        record.video.page === identity(input).page &&
+        ["shared", "shared-cache"].includes(record.source),
+      "CACHE",
+      "请先读取要报告的共享标记。",
+    );
+    const original = {
+      bvid: record.video.bvid,
+      page: record.video.page,
+      cid: record.video.cid,
+      transcript_sha256: record.transcript_sha256,
+      model: record.model,
+      prompt_version: record.promptVersion,
+    };
+    return this.analyze(input, { force: true, reportOriginal: original });
+  }
+
   analyze(input, options = {}) {
     const route = this.route(input);
     if (this.inflight.has(route)) {
@@ -666,7 +695,7 @@ export class AnalysisService {
     }
     return null;
   }
-  async perform(input, { force = false, automatic = false } = {}) {
+  async perform(input, { force = false, automatic = false, reportOriginal = null } = {}) {
     const route = this.route(input);
     const job = {
       route,
@@ -684,6 +713,13 @@ export class AnalysisService {
     await update({});
     try {
       let context = await this.load(input, true, true, automatic);
+      if (reportOriginal) {
+        assert(
+          ["bvid", "page", "cid"].every((key) => context.video?.[key] === reportOriginal[key]),
+          "BINDING",
+          "视频已切换，请重新读取共享缓存后报告。",
+        );
+      }
       if (context.filtered) {
         await update({ status: "done", stage: "filtered", message: context.notice });
         return { ...this.contextInfo(context), record: null, notice: context.notice, job };
@@ -774,6 +810,9 @@ export class AnalysisService {
         promptVersion: outline ? OUTLINE_PROMPT_VERSION : PROMPT_VERSION,
         sections: analysis.sections,
       });
+      if (reportOriginal) {
+        record.reportOriginal = { ...reportOriginal };
+      }
       await this.db.put("records", record);
       await this.db.log({
         type: "analysis-done",
@@ -789,17 +828,18 @@ export class AnalysisService {
         const latest = await this.settings();
         // Both modes publish to the shared cache: ad-only records keep their original
         // shape, outline records add the section list so others can reuse the outline.
-        if (latest.sharedUpload && latest.autoUpload) {
+        if (latest.sharedUpload && (latest.autoUpload || reportOriginal)) {
           await update({
             stage: "upload",
             message: outline
               ? "分段提纲已保存，正在自动上传线上缓存…"
               : "广告标记已保存，正在自动上传线上缓存…",
           });
-          const receipt = await this.upload(record.key, { automatic: true });
+          const receipt = await this.upload(record.key, { automatic: !reportOriginal });
           if (receipt) {
-            uploadNotice =
-              receipt.status === "accepted"
+            uploadNotice = reportOriginal
+              ? "错误报告和重新分析结果已提交，等待云端核验；原共享标记未自动覆盖。"
+              : receipt.status === "accepted"
                 ? "已自动上传线上缓存。"
                 : "已自动提交，等待共享服务收录。";
           }
@@ -885,6 +925,11 @@ export class AnalysisService {
     assert(origin, "SHARED_CONFIG", "请配置共享服务域名。");
     const record = await this.db.get("records", key);
     assert(record, "CACHE", "请先生成并保存广告标记。");
+    assert(
+      !["shared", "shared-cache"].includes(record.source),
+      "SHARED_ECHO",
+      "共享缓存不能作为独立识别结果再次投稿；请重新分析后上传。",
+    );
     if (automatic && exemptVideo(record.video, settings)) {
       return null;
     }
@@ -954,7 +999,10 @@ export class AnalysisService {
     const sent = new Set(receipts.filter((row) => row.status === "sent").map((row) => row.id));
     const result = { total: records.length, sent: 0, failed: 0, skipped: 0 };
     for (const record of records) {
-      if (exemptVideo(record.video, settings)) {
+      if (
+        ["shared", "shared-cache"].includes(record.source) ||
+        exemptVideo(record.video, settings)
+      ) {
         result.skipped += 1;
         continue;
       }

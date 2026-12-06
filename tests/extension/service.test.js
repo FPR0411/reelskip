@@ -78,6 +78,55 @@ test("a prompt upgrade preserves prior records while creating and reusing the ne
   assert.equal(f.count.model, 1);
 });
 
+test("shared cache echoes never become independent submissions", async (t) => {
+  const f = await uploadFixture();
+  t.after(async () => (await f.db.open()).close());
+  const record = { ...f.service.makeRecord(f.ctx, labels(f.ctx)), source: "shared" };
+  await f.db.put("records", record);
+  const result = await f.service.syncPending();
+  assert.equal(result.sent, 0);
+  assert.equal(result.skipped, 1);
+  assert.equal(f.requests.length, 0);
+  await assert.rejects(f.service.upload(record.key), (error) => error.code === "SHARED_ECHO");
+  assert.equal(f.requests.length, 0);
+});
+
+test("reporting shared errors reruns AI and persists a report-specific retry", async (t) => {
+  let fail = true;
+  const shared = new SharedClient(
+    async (url) => {
+      assert.equal(new URL(url).pathname, "/v1/reports");
+      return fail
+        ? json({}, 503)
+        : json({ schema_version: 1, status: "pending", submission_id: "report-id" });
+    },
+    async () => true,
+  );
+  const f = await uploadFixture({ shared });
+  t.after(async () => (await f.db.open()).close());
+  f.settings.autoUpload = false;
+  const original = { ...f.service.makeRecord(f.ctx, labels(f.ctx)), source: "shared" };
+  await f.db.put("records", original);
+  const reportOriginal = {
+    bvid: original.video.bvid,
+    page: original.video.page,
+    cid: original.video.cid,
+    transcript_sha256: original.transcript_sha256,
+    model: original.model,
+    prompt_version: original.promptVersion,
+  };
+  const result = await f.service.analyze(ref, { force: true, reportOriginal });
+  assert.equal(f.count.model, 1);
+  assert.match(result.warning, /已保存在本地/);
+  const stored = await f.db.get("records", result.record.key);
+  assert.equal(stored.reportOriginal.model, original.model);
+  fail = false;
+  assert.equal((await f.service.upload(stored.key)).status, "pending");
+  const body = (await f.db.all("outbox"))[0].payload;
+  assert.equal(body.original.bvid, ref.bvid);
+  assert.equal(body.candidate.model, stored.model);
+});
+
 test("new analysis automatically uploads once after local save and reuses its receipt", async () => {
   const f = await uploadFixture();
   f.service.notify = (_route, { job }) => {

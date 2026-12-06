@@ -258,3 +258,20 @@ test("popup loads the transcript for viewing and exports markers/transcript", as
   assert.ok(downloads.some((item) => /开始\(秒\)/.test(item.text)));
   assert.ok(downloads.some((item) => item.text.includes('"transcript"')));
 });
+
+test("popup exposes AI error reporting only for shared records and dispatches report action", async () => {
+  const f = await setup();
+  const state = sample();
+  state.record.sharedSource = true;
+  f.setState(state);
+  await f.poll();
+  assert.equal(f.get("report").hidden, false);
+  assert.equal(f.get("report").disabled, false);
+  await f.get("report").emit("click");
+  await flush();
+  assert.equal(f.requests.at(-1).action, "report");
+  state.settings.consent = false;
+  f.setState(state);
+  await f.poll();
+  assert.equal(f.get("report").disabled, true);
+});

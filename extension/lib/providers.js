@@ -345,9 +345,13 @@ export class SharedClient {
         summary,
       }));
     }
+    const submission = record.reportOriginal
+      ? { original: record.reportOriginal, candidate: payload }
+      : payload;
     return {
-      id: await hash(canonical(payload)),
-      payload,
+      id: await hash(canonical(submission)),
+      payload: submission,
+      ...(record.reportOriginal ? { endpoint: "/v1/reports" } : {}),
       status: "pending",
       createdAt: Date.now(),
       recordKey: record.key,
@@ -356,14 +360,18 @@ export class SharedClient {
   async upload(candidate, settings) {
     assert(settings.sharedUpload, "SHARED_DISABLED", "共享上传当前处于关闭状态。");
     const result = await this.submit(() =>
-      this.request(settings, "/v1/candidates", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": candidate.id,
+      this.request(
+        settings,
+        candidate.endpoint === "/v1/reports" ? "/v1/reports" : "/v1/candidates",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": candidate.id,
+          },
+          body: JSON.stringify(candidate.payload),
         },
-        body: JSON.stringify(candidate.payload),
-      }),
+      ),
     );
     assert(
       result?.schema_version === 1 &&

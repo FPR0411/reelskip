@@ -52,13 +52,14 @@ npm run server
 node --env-file=server/.env server/index.js
 ```
 
-| 配置                       | 默认值                          | 含义                                                            |
-| -------------------------- | ------------------------------- | --------------------------------------------------------------- |
-| `REELSKIP_HOST`            | `127.0.0.1`                     | 监听地址                                                        |
-| `REELSKIP_PORT`            | `8788`                          | 监听端口                                                        |
-| `REELSKIP_DB_PATH`         | 项目 `data/shared-cache.sqlite` | SQLite 文件路径                                                 |
-| `REELSKIP_SHARED_TOKEN`    | 空                              | 可选独立共享令牌；填写后查询和提交都须带该令牌                  |
-| `REELSKIP_TRUSTED_PROXIES` | 空                              | 可信代理的实际连接 IP，逗号分隔；只有这些连接可提供 `X-Real-IP` |
+| 配置                         | 默认值                          | 含义                                                                 |
+| ---------------------------- | ------------------------------- | -------------------------------------------------------------------- |
+| `REELSKIP_HOST`              | `127.0.0.1`                     | 监听地址                                                             |
+| `REELSKIP_PORT`              | `8788`                          | 监听端口                                                             |
+| `REELSKIP_DB_PATH`           | 项目 `data/shared-cache.sqlite` | SQLite 文件路径                                                      |
+| `REELSKIP_SHARED_TOKEN`      | 空                              | 可选独立共享令牌；填写后查询和提交都须带该令牌                       |
+| `REELSKIP_TRUSTED_PROXIES`   | 空                              | 可信代理的实际连接 IP，逗号分隔；只有这些连接可提供 `X-Real-IP`      |
+| `REELSKIP_CONSENSUS_ENABLED` | `false`                         | 显式设为 `true` 才启用多来源一致发布；早期部署默认首条有效投稿即收录 |
 
 ## 限流与记录
 
@@ -77,25 +78,19 @@ node --env-file=server/.env server/index.js
 
 ## 缓存规则
 
-采用当前约定的简化发布流程：**结构校验通过的首条有效提交直接成为共享缓存**。
-同一视频、字幕指纹、模型和提示词版本，后续相同请求返回原回执，差异请求返回 `409`。
-所有提交在幂等处理之前经过同一 IP 限流。
+默认 `REELSKIP_CONSENSUS_ENABLED=false`，结构校验通过的首条普通有效提交直接成为共享缓存，照顾早期用户较少时的可用性。将其显式设为 `true` 后，新结果需来自至少两个不同 IPv4 `/24` 或 IPv6 `/64` 网络且严格一致才自动发布；网络地址仅作为保守反滥用信号，不等于两个独立用户证明。已发布结果不被匿名投票覆盖，冲突候选进入本机审核队列。
 
-服务验证字段白名单、请求体哈希、视频绑定、ID、区间、评分范围和证据结构。
-完整字幕留在插件链路，服务端依据上传数据进行结构校验。模型准确性、赞助事实和字幕指纹的真实性，
-需要人工反馈或未来独立复核；当前 `published` 表示进入共享缓存。
-
-插件取回结果后，还会针对本次完整字幕重新校验编号、证据和时间边界。
-出现误标时可在服务器本机撤销该记录，后续查询返回 `404`；撤销记录保留占位，后续同键提交返回 `410`。
+共享记录可从扩展弹窗提交「报告错误并重新分析」：由用户本机授权的 AI 对同一视频和字幕重新分析，上传的是原记录身份与新候选，完整字幕不上传。报告候选始终隔离为待审核项，不因普通投稿策略关闭而自动覆盖旧记录；维护者在服务器本机查看 `reports` 队列后，可用 `approve <candidate-id> <审核依据>` 采纳，系统会停用被报告的旧记录并保留审核历史。普通冲突候选使用 `queue` 与 `approve`。
 
 ## 接口
 
-| 请求                                             | 返回                                                               |
-| ------------------------------------------------ | ------------------------------------------------------------------ |
-| `GET /healthz`                                   | `200`，健康状态                                                    |
-| `GET /v1/segments?...`                           | 命中 `200`；未命中或已撤销 `404`                                   |
-| `POST /v1/candidates`                            | 新记录 `201`；幂等重试 `200`；限流 `429`；冲突 `409`；已撤销 `410` |
-| `OPTIONS /v1/segments`、`OPTIONS /v1/candidates` | `204`，跨域预检                                                    |
+| 请求                                                                    | 返回                                                               |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `GET /healthz`                                                          | `200`，健康状态                                                    |
+| `GET /v1/segments?...`                                                  | 命中 `200`；未命中或已撤销 `404`                                   |
+| `POST /v1/candidates`                                                   | 新记录 `201`；幂等重试 `200`；限流 `429`；冲突 `409`；已撤销 `410` |
+| `POST /v1/reports`                                                      | 新报告候选 `201`；重复报告 `200`；目标已失效 `404`；限流 `429`     |
+| `OPTIONS /v1/segments`、`OPTIONS /v1/candidates`、`OPTIONS /v1/reports` | `204`，跨域预检                                                    |
 
 请求及响应字段与 [共享协议](../docs/shared-cache-api.md) 一致。
 单次提交上限为 **64 KiB**，正文读取等待上限 **10 秒**。
@@ -115,13 +110,17 @@ node --env-file=server/.env server/index.js
 本机开发的 HTTP 地址用于服务测试，插件配置使用公开 HTTPS 域名。
 正式运行可交给现有 systemd 或进程管理工具，固定工作目录和环境文件，使用单独的系统账号。
 
-## 查看计数与撤销
+## 查看计数、审核与撤销
 
 使用相同配置和数据库文件执行：
 
 ```sh
 npm run server -- stats
 npm run server -- recent
+npm run server -- queue
+npm run server -- reports
+npm run server -- moderation
+npm run server -- approve <candidate-id> <reason>
 npm run server -- revoke <submission-id>
 ```
 
@@ -130,6 +129,10 @@ npm run server -- revoke <submission-id>
 ```sh
 node --env-file=server/.env server/index.js stats
 node --env-file=server/.env server/index.js recent
+node --env-file=server/.env server/index.js queue
+node --env-file=server/.env server/index.js reports
+node --env-file=server/.env server/index.js moderation
+node --env-file=server/.env server/index.js approve <candidate-id> <reason>
 node --env-file=server/.env server/index.js revoke <submission-id>
 ```
 

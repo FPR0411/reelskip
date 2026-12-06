@@ -2,7 +2,13 @@ import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { clientIp } from "./config.js";
 import { BADGE_METRICS, statsBadge } from "./badges.js";
-import { HttpError, validateCandidate, validateQuery, validateVideoQuery } from "./validation.js";
+import {
+  HttpError,
+  validateCandidate,
+  validateQuery,
+  validateVideoQuery,
+  validateReport,
+} from "./validation.js";
 
 export const MAX_BODY_BYTES = 64 * 1024;
 
@@ -109,9 +115,13 @@ export function createCacheServer({
           return;
         }
         if (
-          !["/v1/candidates", "/v1/segments", "/v1/segments-by-video", "/v1/stats"].includes(
-            url.pathname,
-          ) &&
+          ![
+            "/v1/candidates",
+            "/v1/reports",
+            "/v1/segments",
+            "/v1/segments-by-video",
+            "/v1/stats",
+          ].includes(url.pathname) &&
           !badgeMetric
         ) {
           throw new HttpError(404, "NOT_FOUND", "接口不存在。");
@@ -138,7 +148,7 @@ export function createCacheServer({
           send(200, result);
           return;
         }
-        if (request.method === "POST" && url.pathname === "/v1/candidates") {
+        if (request.method === "POST" && ["/v1/candidates", "/v1/reports"].includes(url.pathname)) {
           response.setHeader("Connection", "close");
           const time = now();
           const ip = clientIp(request, trustedProxies);
@@ -155,7 +165,13 @@ export function createCacheServer({
           }
           const payload = await readJson(request, bodyTimeoutMs);
           const key = request.headers["idempotency-key"];
-          const saved = store.save(validateCandidate(payload, key), key, payload, ip, time);
+          let saved;
+          if (url.pathname === "/v1/reports") {
+            const { originalKey, candidateKey } = validateReport(payload, key);
+            saved = store.saveReport(originalKey, candidateKey, payload.candidate, ip, time);
+          } else {
+            saved = store.save(validateCandidate(payload, key), key, payload, ip, time);
+          }
           send(saved.created ? 201 : 200, saved.receipt);
           return;
         }

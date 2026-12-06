@@ -1,7 +1,17 @@
 globalThis.ReelSkipPopup = function mountPopup({ root, background, command, openOptions }) {
   const $ = (id) => root.getElementById(id);
   const P = globalThis.ReelSkipPlayer;
-  const actionNames = ["analyze", "refresh", "online", "toggle", "skip", "undo", "upload", "edit"];
+  const actionNames = [
+    "analyze",
+    "refresh",
+    "online",
+    "toggle",
+    "skip",
+    "undo",
+    "upload",
+    "report",
+    "edit",
+  ];
   let active;
   let current;
   let sending = false;
@@ -382,6 +392,14 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     $("skip").disabled = busy || !current?.player?.canSkip;
     $("undo").disabled = busy || !current?.player?.canUndo;
     $("upload").hidden = !record || !settings.sharedUpload;
+    $("report").hidden = !record?.sharedSource;
+    $("report-note").hidden = !record?.sharedSource;
+    $("report").disabled =
+      busy ||
+      !record?.sharedSource ||
+      !settings.hasKey ||
+      !settings.consent ||
+      !settings.sharedUpload;
     $("edit").hidden = !record;
     $("export-csv").hidden = !record || !record.segments.length;
     $("export-outline").hidden = !Array.isArray(record?.sections) || !record.sections.length;

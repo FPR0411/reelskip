@@ -46,6 +46,7 @@ export function readConfig(env = process.env) {
     dbPath:
       env.REELSKIP_DB_PATH ||
       fileURLToPath(new URL("../data/shared-cache.sqlite", import.meta.url)),
+    consensusEnabled: env.REELSKIP_CONSENSUS_ENABLED === "true",
     token,
     trustedProxies: (env.REELSKIP_TRUSTED_PROXIES || "")
       .split(",")

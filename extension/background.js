@@ -298,6 +298,22 @@ async function handle(message, sender) {
     await broadcastSettings();
     return publicSettings(await fullSettings());
   }
+  if (message.type === "REPORT_ERROR") {
+    const ref = await pageIdentity(sender, message.video);
+    const row = await db.get("records", message.key);
+    assert(
+      row &&
+        row.video.bvid === ref.bvid &&
+        row.video.page === ref.page &&
+        ["shared", "shared-cache"].includes(row.source),
+      "CACHE",
+      "请先读取要报告的共享标记。",
+    );
+    return {
+      ...(await service.reportError(ref, message.key)),
+      settings: publicSettings(await fullSettings()),
+    };
+  }
   if (message.type === "UPLOAD") {
     if (!ui) {
       const ref = await pageIdentity(sender, message.video);

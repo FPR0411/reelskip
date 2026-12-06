@@ -360,6 +360,29 @@ globalThis.ReelSkipContent = function startContent(transport) {
     autoAttempted.add(ref.route);
     analyze(false, true);
   }
+  async function reportError() {
+    if (!state.record || !ref || analyzing || loading || uploading) {
+      return;
+    }
+    const epoch = generation;
+    activityId++;
+    analyzing = true;
+    stage = "model";
+    message = "正在重新分析并提交纠错报告…";
+    render();
+    try {
+      apply(await send({ type: "REPORT_ERROR", video: ref, key: state.record.key }), epoch);
+    } catch (error) {
+      if (epoch === generation) {
+        showError(error);
+      }
+    } finally {
+      if (epoch === generation) {
+        analyzing = false;
+        render();
+      }
+    }
+  }
   async function upload() {
     if (!state.record || !ref || uploading) {
       return;
@@ -497,20 +520,32 @@ globalThis.ReelSkipContent = function startContent(transport) {
     }
     if (
       state.exempt &&
-      ["analyze", "skip", "preview", "jump", "outline-jump", "upload"].includes(data.action)
+      ["analyze", "skip", "preview", "jump", "outline-jump", "upload", "report"].includes(
+        data.action,
+      )
     ) {
       fail("EXEMPT", "当前视频已按时长豁免，可在设置中调整分钟数。");
     }
     if (
       state.filtered &&
-      ["analyze", "skip", "preview", "jump", "outline-jump", "upload"].includes(data.action)
+      ["analyze", "skip", "preview", "jump", "outline-jump", "upload", "report"].includes(
+        data.action,
+      )
     ) {
       fail("FILTERED", "当前视频已按名单过滤，可在设置中调整过滤名单。");
     }
     if (
-      ["analyze", "skip", "undo", "preview", "jump", "outline-jump", "upload", "edit"].includes(
-        data.action,
-      ) &&
+      [
+        "analyze",
+        "skip",
+        "undo",
+        "preview",
+        "jump",
+        "outline-jump",
+        "upload",
+        "report",
+        "edit",
+      ].includes(data.action) &&
       data.recordToken !== snapshot().recordToken
     ) {
       fail("CACHE", "广告标记已更新，请等待弹窗更新后重试。");
@@ -580,6 +615,9 @@ globalThis.ReelSkipContent = function startContent(transport) {
         render();
         break;
       }
+      case "report":
+        reportError();
+        break;
       case "upload":
         if (!settings.sharedUpload || !state.record) {
           fail("SHARED_DISABLED", "请开启共享上传并准备当前视频标记。");

@@ -6,6 +6,7 @@ import { HttpError } from "./validation.js";
 
 const DAY_MS = 86400000;
 export const SUBMIT_INTERVAL_MS = 1000;
+export const DAILY_SUBMISSION_LIMIT = 200;
 
 export class CacheStore {
   constructor(filename) {
@@ -74,8 +75,12 @@ export class CacheStore {
       const { last } = this.db
         .prepare("SELECT MAX(last_admitted_at) AS last FROM ip_counts WHERE ip = ?")
         .get(ip);
-      const allowed = last === null || now - last >= SUBMIT_INTERVAL_MS;
       const day = Math.floor(now / DAY_MS);
+      const counts = this.db
+        .prepare("SELECT attempts - limited AS admitted FROM ip_counts WHERE ip = ? AND day = ?")
+        .get(ip, day);
+      const dailyLimited = (counts?.admitted || 0) >= DAILY_SUBMISSION_LIMIT;
+      const allowed = !dailyLimited && (last === null || now - last >= SUBMIT_INTERVAL_MS);
       this.db
         .prepare(
           `
@@ -91,7 +96,11 @@ export class CacheStore {
       return {
         allowed,
         day,
-        retryAfter: allowed ? 0 : Math.max(1, Math.ceil((last + SUBMIT_INTERVAL_MS - now) / 1000)),
+        retryAfter: allowed
+          ? 0
+          : dailyLimited
+            ? Math.max(1, Math.ceil(((day + 1) * DAY_MS - now) / 1000))
+            : Math.max(1, Math.ceil((last + SUBMIT_INTERVAL_MS - now) / 1000)),
       };
     });
   }
