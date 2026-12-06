@@ -27,7 +27,9 @@
     "verify": "npm run lint && npm run format:check && npm run check && npm test",
     "icons": "powershell -NoProfile -File scripts/generate-icons.ps1",
     "pack": "powershell -NoProfile -File scripts/package-extension.ps1",
-    "pack:store": "powershell -NoProfile -File scripts/package-extension.ps1 -Store"
+    "pack:store": "powershell -NoProfile -File scripts/package-extension.ps1 -Store",
+    "install:ext": "powershell -NoProfile -File scripts/install-extension.ps1",
+    "update:ext": "powershell -NoProfile -File scripts/update-extension.ps1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
