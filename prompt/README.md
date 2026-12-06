@@ -1,4 +1,4 @@
-# SkipAd Prompt 评测环境
+# ReelSkip Prompt 评测环境
 
 本目录集中维护数据整理、社区采集、本机服务、模型批次运行、时间区间指标、回归对比、界面和测试。
 生产字幕处理、五列模型协议和播放器规则直接复用`extension/`中的模块。
@@ -14,9 +14,9 @@ npm run prompt
 浏览器访问`http://127.0.0.1:43820/`。`npm run lab`保留为相同入口。
 使用Node.js 22.13+的22.x或Node.js 24+，首次安装依赖运行`npm ci --ignore-scripts`。
 
-API Key可以在页面填写，或通过进程环境变量`SKIPAD_API_KEY`（兼容`DEEPSEEK_API_KEY`）提供。Key只用于本机内存与服务商鉴权。
+API Key可以在页面填写，或通过进程环境变量`REELSKIP_API_KEY`（兼容`DEEPSEEK_API_KEY`）提供。Key只用于本机内存与服务商鉴权。
 命名Prompt、样本和运行快照均与凭据隔离。页面刷新后，进行中的批次继续由本机服务执行。
-端口可用`SKIPAD_LAB_PORT`设置；样本目录可用`SKIPAD_LAB_DATA`设置。
+端口可用`REELSKIP_LAB_PORT`设置；样本目录可用`REELSKIP_LAB_DATA`设置。
 
 ## 已整理的数据
 
@@ -207,8 +207,8 @@ node prompt/collect-batch.js <batch-id>
 常规回归采用模拟API，真实付费调用独立执行。新数据与运行记录继续保存在本机Git忽略目录。
 
 可选浏览器回归为`prompt/tests/browser-e2e.mjs`，依赖本机Playwright。
-可用`SKIPAD_PLAYWRIGHT_MODULE`指定模块路径、`SKIPAD_CHROME_EXECUTABLE`指定浏览器，
-`SKIPAD_REAL_LAB_ORIGIN`指定待检查的真实本机数据页。模型调用使用模拟服务，真实数据页只读。
+可用`REELSKIP_PLAYWRIGHT_MODULE`指定模块路径、`REELSKIP_CHROME_EXECUTABLE`指定浏览器，
+`REELSKIP_REAL_LAB_ORIGIN`指定待检查的真实本机数据页。模型调用使用模拟服务，真实数据页只读。
 
 本轮数据和端到端结果见[验收记录](VALIDATION.md)。
 

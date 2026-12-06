@@ -16,7 +16,7 @@ function load() {
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  return sandbox.SkipAdDanmaku;
+  return sandbox.ReelSkipDanmaku;
 }
 
 const D = load();

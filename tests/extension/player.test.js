@@ -151,7 +151,7 @@ function fixture({
   };
   const sandbox = {
     // Playback-only harness; full drawer mounting is exercised in player-panel.test.js.
-    SkipAdPlayerPanel: () => ({ destroy() {} }),
+    ReelSkipPlayerPanel: () => ({ destroy() {} }),
     window: { addEventListener() {} },
     document,
     location,
@@ -171,8 +171,8 @@ function fixture({
   vm.runInContext(timelineSource, sandbox);
   const markerCalls = [];
   // Observe the controller's selected subset; timeline DOM layout is tested separately.
-  const nativeSync = sandbox.SkipAdTimeline.prototype.sync;
-  sandbox.SkipAdTimeline.prototype.sync = function (...args) {
+  const nativeSync = sandbox.ReelSkipTimeline.prototype.sync;
+  sandbox.ReelSkipTimeline.prototype.sync = function (...args) {
     markerCalls.push(args);
     return nativeSync.apply(this, args);
   };
@@ -184,7 +184,7 @@ function fixture({
   ) => {
     let response;
     for (const listener of listeners) {
-      listener({ type: "SKIPAD_CONTROL", ...data }, sender, (value) => {
+      listener({ type: "REELSKIP_CONTROL", ...data }, sender, (value) => {
         response = value;
       });
     }
@@ -244,7 +244,7 @@ function fixture({
     control,
     snapshot,
     markerCalls,
-    host: elements.find((e) => e.id === "skipad-extension-root"),
+    host: elements.find((e) => e.id === "reelskip-extension-root"),
     button: commandButton,
     tick: (advance = 1000) => {
       now += advance;
@@ -285,7 +285,7 @@ test("settings readiness waits for a settings payload and survives video route c
   const f = fixture({ handler: () => pending.promise });
   assert.equal(f.snapshot().settingsReady, false);
   f.broadcast({
-    type: "SKIPAD_PROGRESS",
+    type: "REELSKIP_PROGRESS",
     route: f.snapshot().video.route,
     message: "测试进度",
   });
@@ -293,7 +293,7 @@ test("settings readiness waits for a settings payload and survives video route c
   pending.resolve({ ok: true, data: { cueCount: 0 } });
   await flush();
   assert.equal(f.snapshot().settingsReady, false);
-  f.broadcast({ type: "SKIPAD_SETTINGS", settings: { autoSkip: true, autoAnalyze: true } });
+  f.broadcast({ type: "REELSKIP_SETTINGS", settings: { autoSkip: true, autoAnalyze: true } });
   assert.equal(f.snapshot().settingsReady, true);
   assert.equal(f.snapshot().settings.autoSkip, true);
   f.location.href += "?p=2";
@@ -309,7 +309,7 @@ test("hidden controller exposes the selected subtitle language without adding a 
     assert.equal(f.host.hidden, true);
     assert.equal(f.host.children.length, 0);
     assert.equal(f.snapshot().subtitleSource, "bilibili:en");
-    const labels = f.sandbox.SkipAdPlayer;
+    const labels = f.sandbox.ReelSkipPlayer;
     assert.equal(labels.subtitleLabel("bilibili:ai-zh"), "字幕：中文（AI · ai-zh）");
     assert.equal(labels.subtitleLabel("bilibili:ja"), "字幕：日文（ja）");
     assert.equal(labels.subtitleLabel("bilibili:fr"), "字幕：fr（fr）");
@@ -384,13 +384,13 @@ test("timeline draws every detected segment regardless of threshold, minus previ
   );
   assert.equal(f.snapshot().record.segments.length, 2);
   f.broadcast({
-    type: "SKIPAD_SETTINGS",
+    type: "REELSKIP_SETTINGS",
     settings: { ...f.snapshot().settings, confidenceThreshold: 0.99 },
   });
   // Raising the auto-skip threshold does not hide marks; only colour/auto-skip changes.
   assert.equal(f.markerCalls.at(-1)[2].length, 2);
   f.broadcast({
-    type: "SKIPAD_SETTINGS",
+    type: "REELSKIP_SETTINGS",
     settings: { ...f.snapshot().settings, confidenceThreshold: 0.9 },
   });
   assert.equal(f.markerCalls.at(-1)[2].length, 2);

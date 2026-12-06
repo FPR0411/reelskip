@@ -73,7 +73,7 @@ export async function fetchCommunity(video, fetcher = fetch) {
   try {
     const response = await fetcher.call(globalThis, url, {
       method: "GET",
-      headers: { Origin: "http://127.0.0.1:43820", "x-ext-version": "skipad-prompt-lab/0.1" },
+      headers: { Origin: "http://127.0.0.1:43820", "x-ext-version": "reelskip-prompt-lab/0.1" },
       credentials: "omit",
       redirect: "error",
       signal: AbortSignal.timeout(12000),

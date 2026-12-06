@@ -41,7 +41,7 @@ test("the beta release states the study-only scope on every surface a user sees"
 });
 
 test("extension and website icons reproduce the approved SVG", async () => {
-  const svg = await readFile(new URL("../store/icons/skipad-logo.svg", import.meta.url), "utf8");
+  const svg = await readFile(new URL("../store/icons/reelskip-logo.svg", import.meta.url), "utf8");
   for (const size of [16, 32, 48, 128]) {
     assert.deepEqual(
       await readFile(new URL(`../extension/icons/icon-${size}.png`, import.meta.url)),
@@ -77,9 +77,9 @@ test("project links use the home icon in desktop and mobile settings and shared 
   const sandbox = {};
   vm.runInNewContext(await playerAssetsSource(), sandbox);
   assert.equal(
-    sandbox.SkipAdPlayerAssets.homeIcon,
+    sandbox.ReelSkipPlayerAssets.homeIcon,
     await readFile(new URL("../extension/icons/link-home.svg", import.meta.url), "utf8"),
   );
-  assert.equal("githubIcon" in sandbox.SkipAdPlayerAssets, false);
+  assert.equal("githubIcon" in sandbox.ReelSkipPlayerAssets, false);
   dom.window.close();
 });

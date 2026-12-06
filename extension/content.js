@@ -1,12 +1,12 @@
 (() => {
   "use strict";
-  globalThis.__skipadV1?.destroy();
+  globalThis.__reelskipV1?.destroy();
   const lifetime = new AbortController();
   let cleanup;
   function boot() {
     cleanup?.();
-    const controller = globalThis.SkipAdContent({
-      hostId: "skipad-extension-root",
+    const controller = globalThis.ReelSkipContent({
+      hostId: "reelskip-extension-root",
       request: (payload) => chrome.runtime.sendMessage(payload),
       subscribe(listener) {
         const receive = (data, sender) => {
@@ -18,10 +18,10 @@
         return () => chrome.runtime.onMessage.removeListener(receive);
       },
     });
-    const panel = globalThis.SkipAdPlayerPanel({
-      id: "skipad-extension-panel",
+    const panel = globalThis.ReelSkipPlayerPanel({
+      id: "reelskip-extension-panel",
       mount(root) {
-        const unmount = globalThis.SkipAdPopup({
+        const unmount = globalThis.ReelSkipPopup({
           root,
           async background() {
             // Public in-page snapshot only; credentials and settings writes stay in options.html.
@@ -44,7 +44,7 @@
         return { destroy: unmount };
       },
     });
-    const danmaku = globalThis.SkipAdDanmaku?.({
+    const danmaku = globalThis.ReelSkipDanmaku?.({
       enabled: () => {
         try {
           return Boolean(controller.control({ action: "state" }).settings?.danmakuSkip);
@@ -54,7 +54,7 @@
       },
     });
     const onControl = (data, sender, respond) => {
-      if (sender.id !== chrome.runtime.id || data.type !== "SKIPAD_CONTROL") {
+      if (sender.id !== chrome.runtime.id || data.type !== "REELSKIP_CONTROL") {
         return;
       }
       if (sender.url !== chrome.runtime.getURL("popup.html")) {
@@ -97,7 +97,7 @@
     },
     { signal: lifetime.signal },
   );
-  globalThis.__skipadV1 = {
+  globalThis.__reelskipV1 = {
     destroy() {
       lifetime.abort();
       cleanup?.();

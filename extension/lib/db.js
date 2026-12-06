@@ -1,10 +1,10 @@
 import { compactRecord, expandRecord } from "./core.js";
 
-// The project was renamed twice. A browser that upgraded still holds its markers under
-// an earlier database name, so the first start after a rename copies that database into
-// the current one. The old copy is left in place: it is a few hundred kilobytes and
+// The project was renamed three times. A browser that upgraded still holds its markers
+// under an earlier database name, so the first start after a rename copies that database
+// into the current one. The old copy is left in place: it is a few hundred kilobytes and
 // keeping it makes the migration repeatable if it is ever interrupted.
-const LEGACY_DB_NAMES = Object.freeze(["biliadskip-v1", "biliskip-v1"]);
+const LEGACY_DB_NAMES = Object.freeze(["biliadskip-v1", "biliskip-v1", "skipad-v1"]);
 
 function readAllStores(db) {
   return Promise.all(
@@ -39,7 +39,7 @@ function writeAllStores(db, dump) {
 }
 
 export class LocalDB {
-  constructor(factory = globalThis.indexedDB, name = "skipad-v1") {
+  constructor(factory = globalThis.indexedDB, name = "reelskip-v1") {
     this.factory = factory;
     this.name = name;
     this.pending = null;

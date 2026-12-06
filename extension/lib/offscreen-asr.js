@@ -69,7 +69,7 @@ export class OffscreenAsr {
     }
     return this.creating;
   }
-  async transcribe(video, track, concurrency, progress, source = "skipad") {
+  async transcribe(video, track, concurrency, progress, source = "reelskip") {
     assert(!this.pending.size && !this.starting, "BUSY", "本地转写正在处理另一个视频。");
     this.starting = true;
     try {

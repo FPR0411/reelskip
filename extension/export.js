@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   // Pure, dependency-free serialisers for transcripts and ad markers. Exposed as
-  // globalThis.SkipAdExport so classic content scripts, the popup and vm-based
+  // globalThis.ReelSkipExport so classic content scripts, the popup and vm-based
   // tests can share one implementation without a bundler.
 
   function fail(code, message) {
@@ -109,7 +109,7 @@
       fail("EXPORT", "暂无可导出的标记。");
     }
     const document = {
-      generator: "SkipAd",
+      generator: "ReelSkip",
       ...(now ? { exported_at: new Date(now).toISOString() } : {}),
       video: record.video,
       model: record.model,
@@ -142,7 +142,7 @@
     return document;
   }
 
-  globalThis.SkipAdExport = {
+  globalThis.ReelSkipExport = {
     stamp,
     cuesToSrt,
     cuesToText,

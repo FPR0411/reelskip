@@ -24,7 +24,7 @@ export const ASR_MODEL_SOURCES = Object.freeze([
 // The project was renamed twice, so a browser that upgraded keeps the source id it
 // saved earlier. Map those forward before validating: an unknown id must still fail,
 // but a renamed one has to keep working instead of breaking the whole settings page.
-// `skipad` used to be a separate download source served by the project itself; that
+// `reelskip` used to be a separate download source served by the project itself; that
 // source is gone, so its saved id now resolves to the default mirror.
 const LEGACY_MODEL_SOURCE_IDS = Object.freeze({
   biliskip: "hf-mirror",

@@ -60,7 +60,7 @@ const allowedHosts = [
   "https://*.bilivideo.com/*",
   "https://*.bilivideo.cn/*",
   "https://api.deepseek.com/*",
-  "https://skipad.stackferry.xyz/*",
+  "https://reelskip.stackferry.xyz/*",
   "http://127.0.0.1/*",
   "http://localhost/*",
 ];

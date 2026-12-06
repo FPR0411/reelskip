@@ -66,7 +66,7 @@
             wrap.style.position = "relative";
           }
           const layer = this.document.createElement("div");
-          layer.className = "skipad-native-markers";
+          layer.className = "reelskip-native-markers";
           layer.setAttribute("aria-hidden", "true");
           layer.style.cssText =
             "position:absolute;inset:0;display:block;pointer-events:none;z-index:2;overflow:hidden;border-radius:inherit";
@@ -83,7 +83,7 @@
         entry.layer.replaceChildren();
         for (const segment of segments) {
           const marker = this.document.createElement("span");
-          marker.className = "skipad-native-marker";
+          marker.className = "reelskip-native-marker";
           marker.dataset.start = String(segment.start);
           marker.dataset.end = String(segment.end);
           marker.dataset.brand = segment.brand;
@@ -104,7 +104,7 @@
         // hit area so a 2px line stays clickable; the layer stays click-through.
         for (const [index, section] of sections.entries()) {
           const tick = this.document.createElement("span");
-          tick.className = "skipad-native-section";
+          tick.className = "reelskip-native-section";
           tick.dataset.start = String(section.start);
           tick.dataset.index = String(index);
           tick.dataset.title = section.title;
@@ -129,5 +129,5 @@
       }
     }
   }
-  globalThis.SkipAdTimeline = Timeline;
+  globalThis.ReelSkipTimeline = Timeline;
 })();

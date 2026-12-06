@@ -10,7 +10,7 @@ import { MODEL } from "../../extension/lib/constants.js";
 import { video, body, pipeOutput, usage } from "../../tests/extension/fixtures.js";
 
 // Optional browser regression: model fetches are synthetic and all browser traffic is localhost-only.
-const { chromium } = await import(process.env.SKIPAD_PLAYWRIGHT_MODULE || "playwright");
+const { chromium } = await import(process.env.REELSKIP_PLAYWRIGHT_MODULE || "playwright");
 await mkdir(".tmp", { recursive: true });
 const root = await mkdtemp(path.resolve(".tmp/prompt-environment-e2e-"));
 const db = new LabData(path.join(root, "data"));
@@ -64,8 +64,8 @@ await once(mockServer, "listening");
 const origin = `http://127.0.0.1:${mockServer.address().port}`;
 const browser = await chromium.launch({
   headless: true,
-  ...(process.env.SKIPAD_CHROME_EXECUTABLE
-    ? { executablePath: process.env.SKIPAD_CHROME_EXECUTABLE }
+  ...(process.env.REELSKIP_CHROME_EXECUTABLE
+    ? { executablePath: process.env.REELSKIP_CHROME_EXECUTABLE }
     : {}),
 });
 const report = { artifactRoot: root, modelCalls: 0, pageErrors: [] };
@@ -180,7 +180,7 @@ try {
   report.removalRestoration = true;
   report.historicalRunUnchanged = true;
   report.samplePromptComparison = true;
-  const actualOrigin = process.env.SKIPAD_REAL_LAB_ORIGIN;
+  const actualOrigin = process.env.REELSKIP_REAL_LAB_ORIGIN;
   if (actualOrigin) {
     const actual = await browser.newPage({ viewport: { width: 1550, height: 1100 } });
     actual.on("pageerror", (e) => report.pageErrors.push(e.message));

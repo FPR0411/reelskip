@@ -54,7 +54,7 @@ export function evaluate(video, segments, reference) {
     segments.reduce((sum, s) => sum + s.end - s.start, 0) >= video.duration * 0.5;
   // Reuse exactly the player's rule: low-score raw segments still contribute to the 50% guard.
   const effective = segments.filter((s) =>
-    globalThis.SkipAdPlayer.automatic({ video, segments }, s, METRIC_POLICY.confidenceThreshold),
+    globalThis.ReelSkipPlayer.automatic({ video, segments }, s, METRIC_POLICY.confidenceThreshold),
   );
   const preserve = ranges(reference.preserve || [], video.duration);
   const bodyPreserveOverlap = intervalDiff(effective, preserve).overlapSeconds;

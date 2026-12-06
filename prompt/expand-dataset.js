@@ -217,7 +217,7 @@ export async function expandDataset() {
         bucket = { prefix, url, fetchedAt: new Date().toISOString() };
         try {
           const response = await fetch(url, {
-            headers: { Origin: ORIGIN, "x-ext-version": "skipad-prompt-lab/0.1" },
+            headers: { Origin: ORIGIN, "x-ext-version": "reelskip-prompt-lab/0.1" },
             credentials: "omit",
             redirect: "error",
             signal: AbortSignal.timeout(15000),

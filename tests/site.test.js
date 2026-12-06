@@ -26,11 +26,11 @@ test("the single install panel renders without site JavaScript", async (t) => {
   assert.equal(document.querySelector("details.offline-install"), null);
   assert.match(panel.textContent, /chrome:\/\/extensions/);
   assert.match(panel.textContent, /导入时选择解压后的文件夹/);
-  assert.equal(panel.querySelector("a.download").getAttribute("href"), "/downloads/skipad.zip");
+  assert.equal(panel.querySelector("a.download").getAttribute("href"), "/downloads/reelskip.zip");
   assert.ok(panel.querySelector("a.download").hasAttribute("download"));
   assert.equal(
     panel.querySelector("a:not(.download)").getAttribute("href"),
-    "/downloads/skipad-{{VERSION}}.zip.sha256",
+    "/downloads/reelskip-{{VERSION}}.zip.sha256",
   );
   assert.deepEqual(
     [...document.querySelectorAll("script")].map((script) => script.getAttribute("src")),
@@ -103,8 +103,8 @@ test("landing page build resolves versions and ships only explicit public assets
 
 test("site download links match extension settings", async () => {
   const home = await readFile(path.join(root, "server/site/index.html"), "utf8");
-  assert.match(home, /\/downloads\/skipad-\{\{VERSION\}\}\.zip/);
-  assert.match(home, /href="\/downloads\/skipad\.zip" download/);
+  assert.match(home, /\/downloads\/reelskip-\{\{VERSION\}\}\.zip/);
+  assert.match(home, /href="\/downloads\/reelskip\.zip" download/);
   assert.match(home, /导入时选择解压后的文件夹/);
   assert.ok(home.indexOf('id="install"') < home.indexOf('class="screenshots"'));
   assert.match(home, /chrome:\/\/extensions/);
@@ -126,7 +126,7 @@ test("site publishes identical versioned and stable download bytes with matching
   await writeFile(input, bytes);
   const result = await buildSite(output, input);
   const hash = createHash("sha256").update(bytes).digest("hex");
-  for (const name of [`skipad-${result.version}.zip`, "skipad.zip"]) {
+  for (const name of [`reelskip-${result.version}.zip`, "reelskip.zip"]) {
     const file = `site/downloads/${name}`;
     assert.ok(result.files.includes(file));
     assert.deepEqual(await readFile(path.join(output, file)), bytes);
@@ -144,19 +144,19 @@ test("site-only build preserves the selected published ZIP version and emits no 
     false,
   );
   const home = await readFile(path.join(output, "site/index.html"), "utf8");
-  assert.match(home, /skipad-0\.1\.6\.zip\.sha256/);
+  assert.match(home, /reelskip-0\.1\.6\.zip\.sha256/);
   assert.equal(
     result.files.some((file) => /results\.(html|js)$/.test(file)),
     false,
   );
   const installer = await readFile(path.join(root, "server/deploy/site.sh"), "utf8");
-  assert.match(installer, /cmp "\$previous\/site\/downloads\/skipad\.zip"/);
+  assert.match(installer, /cmp "\$previous\/site\/downloads\/reelskip\.zip"/);
   assert.match(installer, /trap rollback EXIT/);
 });
 
 test("Nginx serves the landing page alongside unchanged API forwarding and limits", async () => {
   const nginx = await readFile(path.join(root, "server/deploy/nginx.conf"), "utf8");
-  assert.match(nginx, /root \/srv\/skipad\/current\/site;/);
+  assert.match(nginx, /root \/srv\/reelskip\/current\/site;/);
   assert.match(nginx, /try_files \/index\.html =404/);
   assert.match(nginx, /location \/v1\//);
   assert.match(nginx, /client_max_body_size 64k/);
@@ -166,7 +166,7 @@ test("Nginx serves the landing page alongside unchanged API forwarding and limit
   assert.match(nginx, /connect-src 'self'/);
   assert.match(nginx, /location = \/stats\.js/);
   assert.doesNotMatch(nginx, /unsafe-inline|unsafe-eval/);
-  for (const name of ["skipad.zip", "skipad.zip.sha256"]) {
+  for (const name of ["reelskip.zip", "reelskip.zip.sha256"]) {
     const start = nginx.indexOf(`location = /downloads/${name} {`);
     assert.ok(start >= 0);
     assert.ok(nginx.slice(start, start + 180).includes("expires -1;"));
@@ -176,8 +176,8 @@ test("Nginx serves the landing page alongside unchanged API forwarding and limit
     assert.ok(installer.includes(`site/${file}`));
   }
   assert.match(installer, /Landing page readiness check failed/);
-  assert.ok(installer.includes("site/downloads/skipad.zip|site/downloads/skipad.zip.sha256"));
-  assert.ok(installer.includes('"$previous_release/site/downloads"/skipad-*.zip*'));
+  assert.ok(installer.includes("site/downloads/reelskip.zip|site/downloads/reelskip.zip.sha256"));
+  assert.ok(installer.includes('"$previous_release/site/downloads"/reelskip-*.zip*'));
   assert.ok(
     installer.includes('cp -p -- "$old_download" "$release_dir/site/downloads/$download_name"'),
   );
@@ -268,6 +268,6 @@ test("homepage branding uses the reviewed icon with cache-busted URLs", async ()
   dom.window.close();
   assert.equal(
     await readFile(path.join(root, "server/site/assets/site-icon.svg"), "utf8"),
-    await readFile(path.join(root, "store/icons/skipad-logo.svg"), "utf8"),
+    await readFile(path.join(root, "store/icons/reelskip-logo.svg"), "utf8"),
   );
 });

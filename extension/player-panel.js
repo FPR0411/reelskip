@@ -1,12 +1,12 @@
 // Chrome extension drawer and native player entry. Only trusted UI events initiate actions.
-globalThis.SkipAdPlayerPanel = function createPlayerPanel({
+globalThis.ReelSkipPlayerPanel = function createPlayerPanel({
   id,
   mount,
   extraHtml = "",
   extraCss = "",
   enabled = () => true,
 }) {
-  const assets = globalThis.SkipAdPlayerAssets;
+  const assets = globalThis.ReelSkipPlayerAssets;
   let host;
   let root;
   let button;
@@ -47,10 +47,10 @@ globalThis.SkipAdPlayerPanel = function createPlayerPanel({
     root = host.attachShadow({ mode: "closed" });
     // Static repository templates only. Model, subtitle and video data use textContent in views.
     root.innerHTML = `<style>${assets.css.replace(":root", ":host")}\n${extraCss}</style>
-      <section class="skipad-drawer" role="dialog" aria-label="SkipAd 视频面板" style="pointer-events:auto">
+      <section class="reelskip-drawer" role="dialog" aria-label="ReelSkip 视频面板" style="pointer-events:auto">
         <div class="drawer-toolbar"><span>视频助手</span><button id="close-panel" type="button" aria-label="关闭面板">×</button></div>
         <div class="drawer-scroll">${assets.html}${extraHtml}</div>
-        <nav class="project-links" aria-label="项目链接"><a href="https://skipad.stackferry.xyz/" target="_blank" rel="noopener noreferrer"><span class="project-link-icon" aria-hidden="true">${assets.homeIcon}</span>项目主页</a></nav>
+        <nav class="project-links" aria-label="项目链接"><a href="https://reelskip.stackferry.xyz/" target="_blank" rel="noopener noreferrer"><span class="project-link-icon" aria-hidden="true">${assets.homeIcon}</span>项目主页</a></nav>
       </section>`;
     parent().append(host);
     button?.setAttribute("aria-expanded", "true");
@@ -107,10 +107,10 @@ globalThis.SkipAdPlayerPanel = function createPlayerPanel({
     const controls = player?.querySelector(
       ".bpx-player-control-bottom-right, .bilibili-player-video-btn-right",
     );
-    if (!globalThis.SkipAdPlayer.parse(location.href) || !controls || !enabled()) {
+    if (!globalThis.ReelSkipPlayer.parse(location.href) || !controls || !enabled()) {
       button?.remove();
       button = null;
-      if (!globalThis.SkipAdPlayer.parse(location.href)) {
+      if (!globalThis.ReelSkipPlayer.parse(location.href)) {
         close();
       }
       return;
@@ -118,9 +118,9 @@ globalThis.SkipAdPlayerPanel = function createPlayerPanel({
     if (!button) {
       button = document.createElement("button");
       button.type = "button";
-      button.className = "skipad-player-button";
-      button.title = "SkipAd · 广告跳过";
-      button.setAttribute("aria-label", "SkipAd · 广告跳过");
+      button.className = "reelskip-player-button";
+      button.title = "ReelSkip · 广告跳过";
+      button.setAttribute("aria-label", "ReelSkip · 广告跳过");
       button.setAttribute("aria-haspopup", "dialog");
       button.setAttribute("aria-expanded", String(Boolean(host)));
       // Native controls use a 22px row inside a taller bottom bar. Match that row,

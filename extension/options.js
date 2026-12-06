@@ -445,7 +445,7 @@ $("export-cache").addEventListener("click", (event) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "skipad-markers.json";
+  link.download = "reelskip-markers.json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 3000);
 });

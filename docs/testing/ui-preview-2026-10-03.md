@@ -70,7 +70,7 @@
 ## 本地UI安装包交付（2026-10-03）
 
 - 全量验证342项测试通过，扩展0.1.9、旧版脚本0.1.9.1版本号保持原值，包含本轮图标、侧栏、自动保存、分区导航和Switch调整。
-- Chrome ZIP：`dist/skipad-0.1.9-chrome-web-store-20261003-232449.zip`，67个扩展文件，3,958,150字节。SHA-256：`3070831f015f4eefc2e2ed77a3fb30afc062f3750d6e70b0b3455f32169d2ecc`。
+- Chrome ZIP：`dist/reelskip-0.1.9-chrome-web-store-20261003-232449.zip`，67个扩展文件，3,958,150字节。SHA-256：`3070831f015f4eefc2e2ed77a3fb30afc062f3750d6e70b0b3455f32169d2ecc`。
 - 旧版脚本：`旧版脚本产物（已下线）`，737,634字节。SHA-256：`eddb10d8d2d92463248b0401d73abb444e6c99373a5816954295d7c46358d227`。
 - ZIP逐文件哈希与当前`extension/`一致，许可、SVG资源、Manifest路径和凭据扫描通过；两份产物各有SHA-256侧文件。记录`.tmp/ui-handoff-verified.json`。
 - 官网GitHub图标已单独上线，公开ZIP保持原有内容；README的新版电视SVG通过提交`c13cb2b`单独同步。其余UI源码改动保留在本机供继续迭代。

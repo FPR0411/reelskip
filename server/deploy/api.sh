@@ -2,14 +2,14 @@
 # Scoped API/schema/privacy release. Existing homepage, model resources and downloads are preserved.
 set -euo pipefail
 umask 077
-root=/srv/skipad
+root=/srv/reelskip
 bundle=${1:?bundle}
 expected_sha=${2:?sha256}
 release_id=${3:?release}
 expected_previous=${4:?previous release}
 [[ $EUID -eq 0 && $release_id =~ ^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]]
-[[ $expected_sha =~ ^[a-f0-9]{64}$ && $bundle == "/tmp/skipad-api-$release_id.tar.gz" ]]
-[[ $expected_previous =~ ^/srv/skipad/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]]
+[[ $expected_sha =~ ^[a-f0-9]{64}$ && $bundle == "/tmp/reelskip-api-$release_id.tar.gz" ]]
+[[ $expected_previous =~ ^/srv/reelskip/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]]
 [[ -L $root/current && -f $bundle && ! -L $bundle ]]
 printf '%s  %s\n' "$expected_sha" "$bundle" | sha256sum --check -
 exec 9>"$root/deploy.lock"
@@ -27,11 +27,11 @@ while IFS= read -r file; do
     esac
 done < <(tar -tzf "$bundle")
 snapshot="/data/backups/pre-$release_id.sqlite"
-docker compose -p skipad -f "$root/compose.yaml" exec -T -e SKIPAD_BACKUP="$snapshot" api node --input-type=module <<'JS'
+docker compose -p reelskip -f "$root/compose.yaml" exec -T -e REELSKIP_BACKUP="$snapshot" api node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import { DatabaseSync, backup } from 'node:sqlite';
 import { mkdir, access } from 'node:fs/promises';
-const target = process.env.SKIPAD_BACKUP;
+const target = process.env.REELSKIP_BACKUP;
 assert.match(target, /^\/data\/backups\/pre-[0-9]{8}-[0-9]{6}-[a-f0-9]{12}\.sqlite$/);
 await mkdir('/data/backups', { recursive: true, mode: 0o700 });
 await assert.rejects(access(target), { code: 'ENOENT' });
@@ -44,7 +44,7 @@ try {
 } finally { db.close(); }
 JS
 mkdir -m 0700 "$backup_dir"
-cp -p /etc/nginx/sites-available/skipad "$backup_dir/nginx.conf"
+cp -p /etc/nginx/sites-available/reelskip "$backup_dir/nginx.conf"
 cp -a -- "$previous" "$release_dir"
 tar -xzf "$bundle" --no-same-owner --no-same-permissions -C "$release_dir"
 # Render only the privacy page while retaining the existing public download version and CSS identity.
@@ -64,10 +64,10 @@ rollback() {
         if [[ $changed -eq 1 ]]; then
             ln -s "$previous" "$next_link"
             mv -Tf -- "$next_link" "$root/current"
-            docker compose -p skipad -f "$root/compose.yaml" up -d --force-recreate api
+            docker compose -p reelskip -f "$root/compose.yaml" up -d --force-recreate api
         fi
         if [[ $nginx_changed -eq 1 ]]; then
-            install -m 0644 "$backup_dir/nginx.conf" /etc/nginx/sites-available/skipad
+            install -m 0644 "$backup_dir/nginx.conf" /etc/nginx/sites-available/reelskip
             nginx -t && systemctl reload nginx
         fi
     fi
@@ -77,9 +77,9 @@ trap rollback EXIT
 ln -s "$release_dir" "$next_link"
 mv -Tf -- "$next_link" "$root/current"
 changed=1
-docker compose -p skipad -f "$root/compose.yaml" up -d --force-recreate api
+docker compose -p reelskip -f "$root/compose.yaml" up -d --force-recreate api
 nginx_changed=1
-install -m 0644 "$release_dir/server/deploy/nginx.conf" /etc/nginx/sites-available/skipad
+install -m 0644 "$release_dir/server/deploy/nginx.conf" /etc/nginx/sites-available/reelskip
 nginx -t
 systemctl reload nginx
 healthy=0
@@ -88,7 +88,7 @@ for attempt in $(seq 1 30); do
     sleep 1
 done
 [[ $healthy -eq 1 ]]
-docker compose -p skipad -f "$root/compose.yaml" exec -T -e SKIPAD_BACKUP="$snapshot" api node --input-type=module <<'JS'
+docker compose -p reelskip -f "$root/compose.yaml" exec -T -e REELSKIP_BACKUP="$snapshot" api node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { validateQuery } from './server/validation.js';
@@ -96,15 +96,15 @@ const key = validateQuery(new URLSearchParams({ bvid: 'BV1pFUDBKE8X', page: 1, c
 assert.ok(key.endsWith('ad-cues-v6-json'));
 const db = new DatabaseSync('/data/shared-cache.sqlite', { readOnly: true });
 try {
-  db.prepare('ATTACH DATABASE ? AS snapshot').run(process.env.SKIPAD_BACKUP);
+  db.prepare('ATTACH DATABASE ? AS snapshot').run(process.env.REELSKIP_BACKUP);
   const changed = db.prepare(`SELECT COUNT(*) AS count FROM snapshot.records s LEFT JOIN main.records c ON c.cache_key = s.cache_key WHERE c.cache_key IS NULL OR c.payload <> s.payload OR c.active <> s.active OR c.id <> s.id OR c.request_hash <> s.request_hash OR c.created_at <> s.created_at`).get().count;
   assert.equal(changed, 0);
   console.log(JSON.stringify({ recordsPreserved: true, promptV6: true }));
 } finally { db.close(); }
 JS
-curl --noproxy '*' -fsS --max-time 5 --resolve skipad.stackferry.xyz:443:127.0.0.1 https://skipad.stackferry.xyz/healthz
+curl --noproxy '*' -fsS --max-time 5 --resolve reelskip.stackferry.xyz:443:127.0.0.1 https://reelskip.stackferry.xyz/healthz
 for metric in videos segments saved-time; do
-    curl --noproxy '*' -fsS --max-time 5 --resolve skipad.stackferry.xyz:443:127.0.0.1 "https://skipad.stackferry.xyz/v1/badges/$metric" |
+    curl --noproxy '*' -fsS --max-time 5 --resolve reelskip.stackferry.xyz:443:127.0.0.1 "https://reelskip.stackferry.xyz/v1/badges/$metric" |
         grep -q '"schemaVersion":1'
 done
 printf '\nRelease: %s\nBackup: %s\n' "$release_id" "$snapshot"

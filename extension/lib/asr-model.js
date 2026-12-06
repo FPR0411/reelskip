@@ -2,11 +2,15 @@ import { ASR_MODEL, modelSource, allowedModelDownload } from "./asr-config.js";
 import { AppError, assert } from "./core.js";
 import { boundedBody } from "./bilibili.js";
 
-export const ASR_CACHE_NAME = "skipad-asr-model-v1";
-// The project was renamed twice, so an install that already downloaded the 239MB model
-// keeps it under an earlier bucket. Those buckets are only read: a hit is copied into the
-// current one by `read()`, which also drops the stale entry from the old bucket.
-const LEGACY_CACHE_NAMES = Object.freeze(["biliadskip-asr-model-v1", "biliskip-asr-model-v1"]);
+export const ASR_CACHE_NAME = "reelskip-asr-model-v1";
+// The project was renamed three times, so an install that already downloaded the 239MB
+// model keeps it under an earlier bucket. Those buckets are only read: a hit is copied into
+// the current one by `read()`, which also drops the stale entry from the old bucket.
+const LEGACY_CACHE_NAMES = Object.freeze([
+  "biliadskip-asr-model-v1",
+  "biliskip-asr-model-v1",
+  "skipad-asr-model-v1",
+]);
 
 export class AsrModelCache {
   constructor({
@@ -71,7 +75,7 @@ export class AsrModelCache {
     assert(this.locks?.request, "ASR_LOCK", "请使用具备Web Locks的现代浏览器管理模型缓存。");
     signal?.throwIfAborted();
     return this.locks.request(
-      `skipad:asr-model:${this.model.sha256}`,
+      `reelskip:asr-model:${this.model.sha256}`,
       { ifAvailable: true },
       async (lock) => {
         assert(lock, "BUSY", "另一个页面正在准备语音模型，请完成后点击检查缓存。");

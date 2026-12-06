@@ -66,5 +66,5 @@
       return `字幕：${label}（${code.startsWith("ai-") ? "AI · " : ""}${code}）`;
     },
   };
-  globalThis.SkipAdPlayer = api;
+  globalThis.ReelSkipPlayer = api;
 })();

@@ -1,6 +1,6 @@
 # Local ASR third-party components
 
-SkipAd uses SenseVoiceSmall INT8 by FunAudioLLM / Alibaba, converted to ONNX
+ReelSkip uses SenseVoiceSmall INT8 by FunAudioLLM / Alibaba, converted to ONNX
 by the sherpa-onnx community (csukuangfj). Model and author names are retained here
 and in the settings UI. The main model weights are downloaded on demand as data.
 
@@ -14,7 +14,7 @@ and in the settings UI. The main model weights are downloaded on demand as data.
 - SenseVoice weights and vocabulary: the converted model repository's `LICENSE`
   points to FunASR's model licensing section. See the preserved model terms in
   `FUNASR-MODEL-LICENSE` (retrieved 2026-10-01) and the upstream model card.
-  Model terms are independent of SkipAd's own MIT source license.
+  Model terms are independent of ReelSkip's own MIT source license.
   Source: https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07
 
 Local modifications: ESM wrappers/exports, initialization Promise wrapper,

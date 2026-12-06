@@ -26,7 +26,7 @@ export class AsrEngine {
   async model(progress, signal, source) {
     return this.models.load((state) => progress(state.message), signal, source);
   }
-  async transcribe(video, track, concurrency, progress = () => {}, source = "skipad") {
+  async transcribe(video, track, concurrency, progress = () => {}, source = "reelskip") {
     assert(!this.busy, "BUSY", "另一个视频正在本地转写。");
     assert(video.duration <= ASR_MAX_SECONDS, "ASR_DURATION", "本地转写首版支持60分钟以内视频。");
     assert([1, 2, 4, 6, 8].includes(concurrency), "SETTINGS", "语音并发设置异常。");

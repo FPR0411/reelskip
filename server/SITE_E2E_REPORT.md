@@ -2,20 +2,20 @@
 
 2026-10-02蓝白主题、真实示例及列表上线/撤回记录见 [本次报告](../docs/testing/site-results-2026-10-02.md)。以下保留对应日期的历史验收记录。
 
-日期：2026-09-30。线上地址：`https://skipad.stackferry.xyz/`。
+日期：2026-09-30。线上地址：`https://reelskip.stackferry.xyz/`。
 当前部署版本：`20260930-163758-afa370c64ac5`；首次介绍页版本为 `20260929-191700-9c1bf9a7eb24`。
 
 ## 页面与安装包
 
 - 静态页面源码：`server/site/`；构建入口：`scripts/build-site.js`。
-- Nginx 静态根目录：`/srv/skipad/current/site/`。
+- Nginx 静态根目录：`/srv/reelskip/current/site/`。
 - 官网和隐私页按 manifest 注入 `0.1.4`；CSS 与截图使用内容哈希参数。
 - 当前官网采用白底工具文档排版，标题为「B站植入广告跳过插件」，截图为实际播放器原图裁切。
 - 安装区将旧版脚本列为第一项并默认选中，可切换到 Chrome 扩展，分别显示对应安装入口和步骤。
 - Chrome 扩展优先通过应用商店安装，ZIP / 源码步骤折叠保留。
-- 当前扩展 ZIP：`dist/skipad-0.1.4-20260929-222944.zip`。
-- 公网 ZIP：`/downloads/skipad-0.1.4.zip`，48,812 字节、25 个文件，包含 `LICENSE`。
-- 固定下载地址：`/downloads/skipad.zip`，与版本包字节相同；校验值为 `/downloads/skipad.zip.sha256`。固定地址使用 `Cache-Control: no-cache`，按当前版本重新验证。
+- 当前扩展 ZIP：`dist/reelskip-0.1.4-20260929-222944.zip`。
+- 公网 ZIP：`/downloads/reelskip-0.1.4.zip`，48,812 字节、25 个文件，包含 `LICENSE`。
+- 固定下载地址：`/downloads/reelskip.zip`，与版本包字节相同；校验值为 `/downloads/reelskip.zip.sha256`。固定地址使用 `Cache-Control: no-cache`，按当前版本重新验证。
 - SHA-256：`3fae9d13d7d7c717156a26085bca5d006038c611bf67edad29dc132186353fbf`。
 
 ## 首次介绍页验证结果（历史）
@@ -87,8 +87,8 @@
 ## 官网ZIP更新到0.1.9（2026-10-03）
 
 - 发布版本`20261003-215743-016fbdab9cc5`；首页和隐私页由当前模板重新构建，下载版本更新为0.1.9。
-- 固定地址`/downloads/skipad.zip`与版本地址`/downloads/skipad-0.1.9.zip`均为3,932,596字节，根目录`manifest.json`版本0.1.9，共51个扩展文件。
+- 固定地址`/downloads/reelskip.zip`与版本地址`/downloads/reelskip-0.1.9.zip`均为3,932,596字节，根目录`manifest.json`版本0.1.9，共51个扩展文件。
 - SHA-256为`0aa49c3301162f2aedfeab9ff3fdbb425a7aaab0a184df0c070ce82976aec20f`；两份ZIP及其校验文件保持一致。
-- 老版`/downloads/skipad-0.1.6.zip`及校验值保留，数据库728条广告记录逐条比对保持原样。
+- 老版`/downloads/reelskip-0.1.6.zip`及校验值保留，数据库728条广告记录逐条比对保持原样。
 - 321项自动化检查通过，容器最终为`healthy`。本轮以公网HTTP下载、ZIP逐文件比对及数据库只读核验为验收范围。
 - 验收脚本`.tmp/verify-site-zip019.ps1`，原始报告`.tmp/site-zip019-online.json`，部署日志`.tmp/site-zip019-deploy.log`。

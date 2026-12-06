@@ -4,13 +4,13 @@
 
 ## 实现
 
-- SenseVoiceSmall INT8原样镜像到 `skipad.stackferry.xyz`，固定哈希命名。
+- SenseVoiceSmall INT8原样镜像到 `reelskip.stackferry.xyz`，固定哈希命名。
 - 主权重239,233,841字节；SHA-256为
   `c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51`。
 - 后端Nginx直接提供文件，运行API与数据库保持原状；来源说明与许可一同提供。
 - Chrome和旧版脚本从相同模块读取/校验/保存模型；设置页新增下载、进度、取消和检查缓存。
 - 下载独立于ASR开关、字幕授权和DeepSeek Key，ASR保持默认关闭。
-- CacheStorage沿用 `skipad-asr-model-v1`，新键为本站URL。旧Hugging Face键命中时先验证、再本地迁移。
+- CacheStorage沿用 `reelskip-asr-model-v1`，新键为本站URL。旧Hugging Face键命中时先验证、再本地迁移。
 - Chrome默认安装权限保留本站；第三方模型源使用可选域名权限。旧版脚本声明本站、HF-Mirror、Hugging Face及已审查CDN的@connect。
 - 下载源可选本站、HF-Mirror和Hugging Face；本站拒绝重定向，第三方源验证最终CDN目标，所有源使用匿名请求并校验相同模型SHA-256。
 - Web Locks跨同源页面互斥模型准备；下载仅写磁盘缓存，转写时才创建CPU Worker。
@@ -60,7 +60,7 @@ HF-Mirror此次最终下载域名也为 `us.aws.cdn.hf.co`；用户选择镜像�
 
 | 源           | 完整字节数 | SHA-256核验                    |
 | ------------ | ---------: | ------------------------------ |
-| SkipAd本站   |  239233841 | 通过，Chrome真实完整下载后校验 |
+| ReelSkip本站 |  239233841 | 通过，Chrome真实完整下载后校验 |
 | HF-Mirror    |  239233841 | 通过，完整文件流式下载后计算   |
 | Hugging Face |  239233841 | 通过，完整文件流式下载后计算   |
 

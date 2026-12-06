@@ -1,5 +1,5 @@
 param(
-    [string]$SshTarget = $env:SKIPAD_SSH_TARGET,
+    [string]$SshTarget = $env:REELSKIP_SSH_TARGET,
     [string]$ExtensionArchive = ''
 )
 
@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $tempRoot = Join-Path $projectRoot '.tmp'
 $sshOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'StrictHostKeyChecking=yes')
-if (-not $SshTarget) { throw 'Set SKIPAD_SSH_TARGET (or pass -SshTarget) to the deployment host, for example root@example.com.' }
+if (-not $SshTarget) { throw 'Set REELSKIP_SSH_TARGET (or pass -SshTarget) to the deployment host, for example root@example.com.' }
 if ($SshTarget -notmatch '^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$') { throw 'Invalid SSH target.' }
 
 Push-Location $projectRoot
@@ -49,7 +49,7 @@ try {
     $siteFiles = @($siteBuild.files)
     New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-    $bundlePath = Join-Path $tempRoot "skipad-$stamp.tar.gz"
+    $bundlePath = Join-Path $tempRoot "reelskip-$stamp.tar.gz"
     $payloadFiles = @(
         'LICENSE',
         'package.json',
@@ -73,8 +73,8 @@ try {
     try { $hash = [System.BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
     finally { $hasher.Dispose(); $stream.Dispose() }
     $release = "$stamp-$($hash.Substring(0, 12))"
-    $remoteBundle = "/tmp/skipad-$release.tar.gz"
-    $remoteScript = "/tmp/skipad-install-$release.sh"
+    $remoteBundle = "/tmp/reelskip-$release.tar.gz"
+    $remoteScript = "/tmp/reelskip-install-$release.sh"
     scp @sshOptions $bundlePath "${SshTarget}:$remoteBundle"
     if ($LASTEXITCODE -ne 0) { throw 'Archive upload failed.' }
     scp @sshOptions (Join-Path $PSScriptRoot 'deploy\install.sh') "${SshTarget}:$remoteScript"

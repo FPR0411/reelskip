@@ -21,7 +21,7 @@ export default defineConfig([
   ]),
   prettier,
   {
-    name: "skipad/javascript",
+    name: "reelskip/javascript",
     files: ["**/*.{js,cjs,mjs}"],
     extends: [js.configs.recommended],
     languageOptions: {
@@ -40,7 +40,7 @@ export default defineConfig([
     },
   },
   {
-    name: "skipad/node",
+    name: "reelskip/node",
     files: [
       "eslint.config.js",
       "scripts/**/*.{js,cjs,mjs}",
@@ -53,28 +53,28 @@ export default defineConfig([
     },
   },
   {
-    name: "skipad/prompt-lab-browser",
+    name: "reelskip/prompt-lab-browser",
     files: ["prompt/ui/*.js"],
     languageOptions: {
       globals: { ...globals.browser, process: "off", Buffer: "off", global: "off" },
     },
   },
   {
-    name: "skipad/prompt-browser-e2e",
+    name: "reelskip/prompt-browser-e2e",
     files: ["prompt/tests/browser-e2e.mjs"],
     languageOptions: {
       globals: { document: "readonly", innerWidth: "readonly" },
     },
   },
   {
-    name: "skipad/extension-worker",
+    name: "reelskip/extension-worker",
     files: ["extension/background.js", "extension/lib/**/*.js"],
     languageOptions: {
       globals: { ...globals.worker, chrome: "readonly" },
     },
   },
   {
-    name: "skipad/browser",
+    name: "reelskip/browser",
     files: [
       "extension/content.js",
       "extension/content-controller.js",
@@ -102,7 +102,7 @@ export default defineConfig([
     languageOptions: { globals: globals.worker },
   },
   {
-    name: "skipad/classic-scripts",
+    name: "reelskip/classic-scripts",
     files: [
       "extension/content.js",
       "extension/content-controller.js",

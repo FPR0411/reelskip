@@ -254,13 +254,13 @@ test("markers saved under an earlier database name are adopted once", async () =
     legacy.transaction("contexts", "readwrite").oncomplete = resolve;
   });
   legacy.close();
-  const db = new LocalDB(factory, "skipad-v1");
+  const db = new LocalDB(factory, "reelskip-v1");
   const rows = await db.all("records");
   assert.equal(rows.length, 1);
   assert.equal(rows[0].key, "old-key");
   assert.equal((await db.recordsByVideo("BV1old", 1)).length, 1);
   // The legacy database is read-only input; it is not deleted, so a second open is a no-op.
-  const reopened = new LocalDB(factory, "skipad-v1");
+  const reopened = new LocalDB(factory, "reelskip-v1");
   assert.equal((await reopened.all("records")).length, 1);
 });
 

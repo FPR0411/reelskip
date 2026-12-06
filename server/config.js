@@ -32,21 +32,22 @@ export function clientIp(request, trustedProxies = []) {
 }
 
 export function readConfig(env = process.env) {
-  const port = env.SKIPAD_PORT || "8788";
+  const port = env.REELSKIP_PORT || "8788";
   if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
-    throw new Error("SKIPAD_PORT should be between 1 and 65535.");
+    throw new Error("REELSKIP_PORT should be between 1 and 65535.");
   }
-  const token = env.SKIPAD_SHARED_TOKEN || "";
+  const token = env.REELSKIP_SHARED_TOKEN || "";
   if (token && (token.length < 16 || token.length > 200 || /\s/.test(token))) {
-    throw new Error("SKIPAD_SHARED_TOKEN should contain 16-200 non-whitespace characters.");
+    throw new Error("REELSKIP_SHARED_TOKEN should contain 16-200 non-whitespace characters.");
   }
   return {
-    host: env.SKIPAD_HOST || "127.0.0.1",
+    host: env.REELSKIP_HOST || "127.0.0.1",
     port: Number(port),
     dbPath:
-      env.SKIPAD_DB_PATH || fileURLToPath(new URL("../data/shared-cache.sqlite", import.meta.url)),
+      env.REELSKIP_DB_PATH ||
+      fileURLToPath(new URL("../data/shared-cache.sqlite", import.meta.url)),
     token,
-    trustedProxies: (env.SKIPAD_TRUSTED_PROXIES || "")
+    trustedProxies: (env.REELSKIP_TRUSTED_PROXIES || "")
       .split(",")
       .map((value) => value.trim())
       .filter(Boolean)

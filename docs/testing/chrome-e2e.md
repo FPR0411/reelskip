@@ -1,4 +1,4 @@
-# SkipAd 0.1.2 · 真实 Chrome E2E
+# ReelSkip 0.1.2 · 真实 Chrome E2E
 
 验收日期：2026-09-29（Asia/Shanghai）。通过 computer-use 操作用户已安装的真实 Chrome 扩展与 B站页面。
 

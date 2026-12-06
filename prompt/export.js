@@ -4,7 +4,7 @@ import { LabData, importSnapshot, saveJson } from "./data.js";
 
 export async function exportOnline(
   db = new LabData(),
-  target = process.env.SKIPAD_SSH_TARGET || "",
+  target = process.env.REELSKIP_SSH_TARGET || "",
 ) {
   if (!/^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$/.test(target)) {
     throw new Error("SSH目标格式异常。");
@@ -28,7 +28,7 @@ try {
         "-o",
         "ConnectTimeout=12",
         target,
-        "docker compose -p skipad -f /srv/skipad/compose.yaml exec -T api node --input-type=module",
+        "docker compose -p reelskip -f /srv/reelskip/compose.yaml exec -T api node --input-type=module",
       ],
       { timeout: 30000, maxBuffer: 32 * 1024 * 1024 },
       (error, stdout) =>

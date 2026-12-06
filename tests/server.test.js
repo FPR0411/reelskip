@@ -826,7 +826,7 @@ test("server defaults isolate credentials and explicitly configure proxy trust",
   assert.equal(config.port, 8788);
   assert.equal(config.token, "");
   assert.deepEqual(config.trustedProxies, []);
-  assert.throws(() => readConfig({ SKIPAD_PORT: "123junk" }));
-  assert.throws(() => readConfig({ SKIPAD_SHARED_TOKEN: "too-short" }));
-  assert.throws(() => readConfig({ SKIPAD_TRUSTED_PROXIES: "*" }));
+  assert.throws(() => readConfig({ REELSKIP_PORT: "123junk" }));
+  assert.throws(() => readConfig({ REELSKIP_SHARED_TOKEN: "too-short" }));
+  assert.throws(() => readConfig({ REELSKIP_TRUSTED_PROXIES: "*" }));
 });

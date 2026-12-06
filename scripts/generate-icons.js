@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 
 // All released icons derive from the reviewed SVG, including its third-party notices.
-const source = await readFile(new URL("../store/icons/skipad-logo.svg", import.meta.url), "utf8");
+const source = await readFile(new URL("../store/icons/reelskip-logo.svg", import.meta.url), "utf8");
 for (const size of [16, 32, 48, 128]) {
   const renderer = new Resvg(source, { fitTo: { mode: "width", value: size } });
   const target = new URL(`../extension/icons/icon-${size}.png`, import.meta.url);

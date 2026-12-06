@@ -56,13 +56,13 @@ Chrome的运行JavaScript、WASM、Silero VAD与词表随包分发。主模型�
 - 下载统一使用匿名请求并允许已审查的 Hugging Face CDN 重定向；每次完整下载均核对
   239,233,841 字节与相同 SHA-256。
 - 模型下载权限按需申请。旧 URL 缓存先验证再本地迁移，两个下载源共用同一份规范缓存键。
-- 模型缓存名 `skipad-asr-model-v1`。检测到哈希异常的缓存会移除并提示重试。
+- 模型缓存名 `reelskip-asr-model-v1`。检测到哈希异常的缓存会移除并提示重试。
 - 每路WASM线性内存约512MiB；默认2路约1GiB，模型副本、音频解码、JS与浏览器内存另计。
   任务完成或失败后终止Worker池，后续任务复用磁盘模型缓存并重新加载。
 
 语音模型保持SenseVoice/FunAudioLLM作者归属；第三方许可见
 [`extension/asr/vendor/NOTICE.md`](../extension/asr/vendor/NOTICE.md)。
-模型条款与SkipAd自身的GPL-3.0许可分别适用。
+模型条款与ReelSkip自身的GPL-3.0许可分别适用。
 
 ## 运行方式
 

@@ -2,7 +2,7 @@
 
 ## 项目边界
 
-SkipAd 是原生 JavaScript Chrome Manifest V3 扩展，使用用户自选的 AI 服务分析 B站字幕，
+ReelSkip 是原生 JavaScript Chrome Manifest V3 扩展，使用用户自选的 AI 服务分析 B站字幕，
 通过 IndexedDB 保存标记并控制视频跳过。项目同时提供可选的自部署共享缓存后端。
 保持浏览器直接加载 `extension/` 的工作方式，发布包仅包含该目录。
 

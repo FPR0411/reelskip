@@ -172,7 +172,7 @@ $checksums = Get-ChildItem -LiteralPath $assetRoot -Recurse -File |
     }
 [System.IO.File]::WriteAllText((Join-Path $assetRoot 'SHA256SUMS.txt'), (($checksums -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$bundlePath = Join-Path $projectRoot "dist\skipad-$version-store-materials-$stamp.zip"
+$bundlePath = Join-Path $projectRoot "dist\reelskip-$version-store-materials-$stamp.zip"
 $bundleStream = [System.IO.File]::Open($bundlePath, [System.IO.FileMode]::CreateNew)
 $bundle = [System.IO.Compression.ZipArchive]::new($bundleStream, [System.IO.Compression.ZipArchiveMode]::Create)
 try {

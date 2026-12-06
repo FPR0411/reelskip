@@ -48,7 +48,7 @@ function fixture() {
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  const timeline = new sandbox.SkipAdTimeline(document);
+  const timeline = new sandbox.ReelSkipTimeline(document);
   const record = {
     key: "one",
     createdAt: 1,
@@ -75,7 +75,7 @@ test("native main and mini timeline layers use exact percentages and click-throu
   for (const wrap of [f.main, f.mini]) {
     const layer = wrap.children[0];
     const marker = layer.children[0];
-    assert.equal(layer.className, "skipad-native-markers");
+    assert.equal(layer.className, "reelskip-native-markers");
     assert.match(layer.style.cssText, /pointer-events:none/);
     assert.equal(marker.style.left, "10%");
     assert.equal(marker.style.width, "10%");
@@ -146,7 +146,7 @@ test("marker colour encodes confidence and manual corrections", () => {
 test("outline sections draw clickable chapter ticks beside the ad bands", () => {
   const f = fixture();
   const calls = [];
-  const timeline = new f.sandbox.SkipAdTimeline(f.document, {
+  const timeline = new f.sandbox.ReelSkipTimeline(f.document, {
     onSection: (index) => calls.push(index),
   });
   const record = {
@@ -162,7 +162,7 @@ test("outline sections draw clickable chapter ticks beside the ad bands", () => 
   timeline.sync(record, f.video);
   const children = f.main.children[0].children;
   assert.equal(children.length, 3);
-  const ticks = children.filter((node) => node.className === "skipad-native-section");
+  const ticks = children.filter((node) => node.className === "reelskip-native-section");
   assert.equal(ticks.length, 2);
   assert.equal(ticks[0].style.left, "0%");
   assert.equal(ticks[1].style.left, "30%");

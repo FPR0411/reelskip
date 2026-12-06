@@ -106,7 +106,7 @@ export class LabRunner {
     db,
     runsRoot = DEFAULT_RUNS,
     fetcher = fetch,
-    keyProvider = () => process.env.SKIPAD_API_KEY || process.env.DEEPSEEK_API_KEY || "",
+    keyProvider = () => process.env.REELSKIP_API_KEY || process.env.DEEPSEEK_API_KEY || "",
   }) {
     Object.assign(this, { db, runsRoot, keyProvider });
     this.fetcher = fetcher.bind(globalThis);
@@ -133,7 +133,7 @@ export class LabRunner {
       }
       const key = suppliedKey.trim();
       if (key.length < 12 || key.length > 2048 || /\s/.test(key)) {
-        throw new Error("请提供服务商 API Key，或设置服务进程的 SKIPAD_API_KEY。");
+        throw new Error("请提供服务商 API Key，或设置服务进程的 REELSKIP_API_KEY。");
       }
       if (options.prompt.includes(key) || options.name?.includes(key)) {
         throw new Error("Prompt或批次名称包含API Key，请移除凭据后再运行。");

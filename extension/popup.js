@@ -1,4 +1,4 @@
-const unmount = globalThis.SkipAdPopup({
+const unmount = globalThis.ReelSkipPopup({
   root: document,
   async background(message) {
     const result = await chrome.runtime.sendMessage(message);

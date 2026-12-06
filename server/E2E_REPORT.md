@@ -1,6 +1,6 @@
 # 线上缓存部署与验收
 
-日期：2026-09-29，北京时间。后端地址：`https://skipad.stackferry.xyz`。
+日期：2026-09-29，北京时间。后端地址：`https://reelskip.stackferry.xyz`。
 
 本报告记录 `0.1.3` 线上链路。后续 `0.1.4` 的工具栏弹窗与自动上传变更见 [弹窗与自动上传回归](../docs/testing/popup-regression.md)。
 
@@ -8,7 +8,7 @@
 
 - 部署版本：`20260929-173856-cc567b4ad66c`。
 - 公网 HTTPS `/healthz` 返回 `200`，证书验证通过。
-- 容器 `skipad-api-1` 状态 `healthy`，以 UID/GID `1000:1000` 运行、只读根文件系统。
+- 容器 `reelskip-api-1` 状态 `healthy`，以 UID/GID `1000:1000` 运行、只读根文件系统。
 - 内存上限 256MiB，单次观测内存占用约 36MiB；应用仅监听 `127.0.0.1:8788`。
 - 服务器原有应用保持运行；Nginx 新增独立虚拟主机配置。
 - 本地 107 项自动化测试（含子用例）、ESLint、Prettier、扩展静态检查通过。

@@ -89,7 +89,7 @@ const service = new AnalysisService({
   notify(route, payload) {
     for (const tabId of subscribers.get(route) || []) {
       chrome.tabs
-        .sendMessage(tabId, { type: "SKIPAD_PROGRESS", route, ...payload })
+        .sendMessage(tabId, { type: "REELSKIP_PROGRESS", route, ...payload })
         .catch(() => {});
     }
   },
@@ -116,7 +116,7 @@ async function pageIdentity(sender, input) {
 async function broadcastSettings() {
   const settings = publicSettings(await fullSettings());
   for (const tab of await chrome.tabs.query({ url: "https://www.bilibili.com/video/*" })) {
-    chrome.tabs.sendMessage(tab.id, { type: "SKIPAD_SETTINGS", settings }).catch(() => {});
+    chrome.tabs.sendMessage(tab.id, { type: "REELSKIP_SETTINGS", settings }).catch(() => {});
   }
 }
 async function handle(message, sender) {

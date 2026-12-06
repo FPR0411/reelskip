@@ -8,7 +8,7 @@ function load() {
   const sandbox = {};
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  return sandbox.SkipAdExport;
+  return sandbox.ReelSkipExport;
 }
 
 const cues = [
@@ -62,7 +62,7 @@ test("buildExport assembles a portable snapshot with optional transcript", () =>
     segments,
   };
   const doc = X.buildExport(record, { cues, now: 1700000000000 });
-  assert.equal(doc.generator, "SkipAd");
+  assert.equal(doc.generator, "ReelSkip");
   assert.equal(doc.model, "hy4flash-free");
   assert.equal(doc.topic, "科技评测");
   assert.equal(doc.segments.length, 1);

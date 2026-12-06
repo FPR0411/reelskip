@@ -12,7 +12,7 @@ try {
     $version = (Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $extensionRoot 'manifest.json') | ConvertFrom-Json).version
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $purpose = if ($Store) { '-chrome-web-store' } else { '' }
-    $archive = Join-Path $outputRoot "skipad-$version$purpose-$stamp.zip"
+    $archive = Join-Path $outputRoot "reelskip-$version$purpose-$stamp.zip"
     & (Join-Path $PSScriptRoot 'write-extension-zip.ps1') -ExtensionRoot $extensionRoot -ArchivePath $archive
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [System.IO.Compression.ZipFile]::OpenRead($archive)

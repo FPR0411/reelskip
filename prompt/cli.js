@@ -9,7 +9,7 @@ import {
 import { auditDataset } from "./analysis.js";
 
 const [command, ...args] = process.argv.slice(2);
-const db = new LabData(process.env.SKIPAD_LAB_DATA);
+const db = new LabData(process.env.REELSKIP_LAB_DATA);
 const progress = (row) => console.log(JSON.stringify(row));
 try {
   if (command === "export") {

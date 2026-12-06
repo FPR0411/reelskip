@@ -1,4 +1,4 @@
-param([string]$SshTarget = $env:SKIPAD_SSH_TARGET)
+param([string]$SshTarget = $env:REELSKIP_SSH_TARGET)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -8,9 +8,9 @@ Push-Location $projectRoot
 try {
     npm.cmd run verify
     if ($LASTEXITCODE -ne 0) { throw 'Verification failed.' }
-    $previous = (ssh @sshOptions $SshTarget 'readlink -f /srv/skipad/current').Trim()
-    if ($LASTEXITCODE -ne 0 -or $previous -notmatch '^/srv/skipad/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$') { throw 'Invalid current release.' }
-    $published = ssh @sshOptions $SshTarget 'cat /srv/skipad/current/package.json'
+    $previous = (ssh @sshOptions $SshTarget 'readlink -f /srv/reelskip/current').Trim()
+    if ($LASTEXITCODE -ne 0 -or $previous -notmatch '^/srv/reelskip/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$') { throw 'Invalid current release.' }
+    $published = ssh @sshOptions $SshTarget 'cat /srv/reelskip/current/package.json'
     if ($LASTEXITCODE -ne 0) { throw 'Published package metadata unavailable.' }
     $version = ($published | ConvertFrom-Json).version
     if ($version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { throw 'Invalid published version.' }
@@ -31,7 +31,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Site archive failed.' }
     $hash = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
     $release = "$stamp-$($hash.Substring(0, 12))"
-    $prefix = "/tmp/skipad-site-$release"
+    $prefix = "/tmp/reelskip-site-$release"
     scp @sshOptions $bundle "${SshTarget}:$prefix.tar.gz"
     if ($LASTEXITCODE -ne 0) { throw 'Site archive upload failed.' }
     scp @sshOptions (Join-Path $PSScriptRoot 'deploy/site.sh') "${SshTarget}:$prefix.sh"

@@ -64,8 +64,8 @@ test("root Markdown stays minimal and maintained documentation links resolve", a
 
 test("README documents the shipped Chrome extension without third-party channel badges", async () => {
   const readme = await readFile(path.join(root, "README.md"), "utf8");
-  assert.match(readme, /store\/icons\/skipad-logo\.svg/);
-  assert.ok((await stat(path.join(root, "store/icons/skipad-logo.svg"))).isFile());
+  assert.match(readme, /store\/icons\/reelskip-logo\.svg/);
+  assert.ok((await stat(path.join(root, "store/icons/reelskip-logo.svg"))).isFile());
   assert.match(readme, /server\/site\/assets\/ad-markers\.png/);
   assert.match(readme, /### Chrome 扩展/);
   // The project ships as an unpacked Chrome extension only; store and userscript

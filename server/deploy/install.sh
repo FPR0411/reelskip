@@ -5,42 +5,42 @@ umask 077
 bundle=${1:?bundle path required}
 expected_sha=${2:?bundle SHA256 required}
 release_id=${3:?release id required}
-app_root=/srv/skipad
-nginx_conf=/etc/nginx/sites-available/skipad
-domain=skipad.stackferry.xyz
+app_root=/srv/reelskip
+nginx_conf=/etc/nginx/sites-available/reelskip
+domain=reelskip.stackferry.xyz
 image=node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
 
 [[ $EUID -eq 0 ]] || { echo 'Run deployment as root.' >&2; exit 1; }
 [[ $release_id =~ ^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]] || exit 1
 [[ $expected_sha =~ ^[a-f0-9]{64}$ ]] || exit 1
-[[ $bundle == "/tmp/skipad-$release_id.tar.gz" ]] || exit 1
+[[ $bundle == "/tmp/reelskip-$release_id.tar.gz" ]] || exit 1
 for tool in docker nginx curl openssl tar sha256sum flock; do command -v "$tool" >/dev/null; done
 # Certificates are issued by certbot and renewed by its timer; only the files need to exist.
 [[ -s /etc/letsencrypt/live/$domain/fullchain.pem && -s /etc/letsencrypt/live/$domain/privkey.pem ]] || {
-    echo "Missing certificate at /etc/letsencrypt/live/$domain; issue it with certbot certonly --webroot -w /var/lib/skipad/acme -d $domain first." >&2
+    echo "Missing certificate at /etc/letsencrypt/live/$domain; issue it with certbot certonly --webroot -w /var/lib/reelskip/acme -d $domain first." >&2
     exit 1
 }
 # Adopt an existing deployment tree instead of refusing to run on it.
-if [[ -e $app_root && ! -f $app_root/.skipad-managed ]]; then
-    touch "$app_root/.skipad-managed"
+if [[ -e $app_root && ! -f $app_root/.reelskip-managed ]]; then
+    touch "$app_root/.reelskip-managed"
 fi
-if [[ -e $nginx_conf ]] && ! grep -q '^# Managed by SkipAd deployment\.' "$nginx_conf"; then
-    echo 'Existing virtual host is not managed by SkipAd.' >&2
+if [[ -e $nginx_conf ]] && ! grep -q '^# Managed by ReelSkip deployment\.' "$nginx_conf"; then
+    echo 'Existing virtual host is not managed by ReelSkip.' >&2
     exit 1
 fi
 printf '%s  %s\n' "$expected_sha" "$bundle" | sha256sum --check -
 while IFS= read -r entry; do
     case "$entry" in
         LICENSE|package.json|server/*.js|server/deploy/compose.yaml|server/deploy/nginx.conf|server/deploy/nginx-http.conf) ;;
-        site/index.html|site/privacy.html|site/site.css|site/stats.js|site/assets/site-icon.svg|site/assets/navigation.js|site/assets/icon.png|site/assets/ad-markers.png|site/assets/auto-skip.png|site/downloads/skipad-*.zip|site/downloads/skipad-*.zip.sha256) ;;
-        site/downloads/skipad.zip|site/downloads/skipad.zip.sha256) ;;
+        site/index.html|site/privacy.html|site/site.css|site/stats.js|site/assets/site-icon.svg|site/assets/navigation.js|site/assets/icon.png|site/assets/ad-markers.png|site/assets/auto-skip.png|site/downloads/reelskip-*.zip|site/downloads/reelskip-*.zip.sha256) ;;
+        site/downloads/reelskip.zip|site/downloads/reelskip.zip.sha256) ;;
         *) echo "Unexpected archive entry: $entry" >&2; exit 1 ;;
     esac
     [[ $entry != /* && $entry != *../* ]] || exit 1
 done < <(tar -tzf "$bundle")
 
 install -d -m 0755 "$app_root" "$app_root/releases"
-touch "$app_root/.skipad-managed"
+touch "$app_root/.reelskip-managed"
 exec 9>"$app_root/deploy.lock"
 flock -n 9 || { echo 'Another deployment is running.' >&2; exit 1; }
 release_dir="$app_root/releases/$release_id"
@@ -51,7 +51,7 @@ find "$release_dir" -type d -exec chmod 0755 {} +
 find "$release_dir" -type f -exec chmod 0644 {} +
 install -d -o 1000 -g 1000 -m 0700 "$app_root/data"
 install -d -m 0700 "$app_root/backups/$release_id"
-install -d -m 0755 /var/lib/skipad/acme
+install -d -m 0755 /var/lib/reelskip/acme
 if [[ ! -e $app_root/service.env ]]; then install -m 0600 /dev/null "$app_root/service.env"; fi
 
 previous_release=''
@@ -64,10 +64,10 @@ elif [[ -e $app_root/current ]]; then
 fi
 # Preserve versioned download links while the new release replaces the stable ZIP.
 if [[ -n $previous_release && -d $previous_release/site/downloads ]]; then
-    for old_download in "$previous_release/site/downloads"/skipad-*.zip*; do
+    for old_download in "$previous_release/site/downloads"/reelskip-*.zip*; do
         [[ -f $old_download && ! -L $old_download ]] || continue
         download_name=${old_download##*/}
-        [[ $download_name =~ ^skipad-[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?\.zip(\.sha256)?$ ]] || continue
+        [[ $download_name =~ ^reelskip-[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?\.zip(\.sha256)?$ ]] || continue
         if [[ ! -e $release_dir/site/downloads/$download_name ]]; then
             cp -p -- "$old_download" "$release_dir/site/downloads/$download_name"
         fi
@@ -87,22 +87,22 @@ rollback() {
     status=$?
     trap - EXIT
     if [[ $status -ne 0 ]]; then
-        echo 'Deployment failed; restoring the previous SkipAd release and virtual host.' >&2
+        echo 'Deployment failed; restoring the previous ReelSkip release and virtual host.' >&2
         set +e
         if [[ $app_changed -eq 1 ]]; then
             if [[ -n $previous_release && -f $backup_dir/compose.yaml ]]; then
                 ln -sfn "$previous_release" "$app_root/current.next"
                 mv -Tf "$app_root/current.next" "$app_root/current"
                 install -m 0644 "$backup_dir/compose.yaml" "$app_root/compose.yaml"
-                docker compose -p skipad -f "$app_root/compose.yaml" up -d --force-recreate api
+                docker compose -p reelskip -f "$app_root/compose.yaml" up -d --force-recreate api
             else
-                docker compose -p skipad -f "$app_root/compose.yaml" stop api
+                docker compose -p reelskip -f "$app_root/compose.yaml" stop api
             fi
         fi
         if [[ $nginx_changed -eq 1 ]]; then
             if [[ -f $backup_dir/nginx.conf ]]; then
                 install -m 0644 "$backup_dir/nginx.conf" "$nginx_conf"
-            elif [[ -f $nginx_conf ]] && grep -q '^# Managed by SkipAd deployment\.' "$nginx_conf"; then
+            elif [[ -f $nginx_conf ]] && grep -q '^# Managed by ReelSkip deployment\.' "$nginx_conf"; then
                 rm -- "$nginx_conf"
             fi
             nginx -t && systemctl reload nginx
@@ -117,8 +117,8 @@ app_changed=1
 ln -sfn "$release_dir" "$app_root/current.next"
 mv -Tf "$app_root/current.next" "$app_root/current"
 install -m 0644 "$release_dir/server/deploy/compose.yaml" "$app_root/compose.yaml"
-docker compose -p skipad -f "$app_root/compose.yaml" config --quiet
-docker compose -p skipad -f "$app_root/compose.yaml" up -d --force-recreate api
+docker compose -p reelskip -f "$app_root/compose.yaml" config --quiet
+docker compose -p reelskip -f "$app_root/compose.yaml" up -d --force-recreate api
 healthy=0
 for attempt in $(seq 1 30); do
     if curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8788/healthz >/dev/null 2>&1; then healthy=1; break; fi
@@ -154,7 +154,7 @@ if [[ $tls_ready -ne 1 ]]; then
 fi
 site_ready=0
 for attempt in $(seq 1 20); do
-    if curl --noproxy '*' -fsS --max-time 3 --resolve "$domain:443:127.0.0.1" "https://$domain/" -o "$backup_dir/site-check.html" 2>/dev/null && grep -q '<title>SkipAd' "$backup_dir/site-check.html"; then
+    if curl --noproxy '*' -fsS --max-time 3 --resolve "$domain:443:127.0.0.1" "https://$domain/" -o "$backup_dir/site-check.html" 2>/dev/null && grep -q '<title>ReelSkip' "$backup_dir/site-check.html"; then
         site_ready=1
         break
     fi
@@ -162,5 +162,5 @@ for attempt in $(seq 1 20); do
 done
 [[ $site_ready -eq 1 ]] || { echo 'Landing page readiness check failed.' >&2; exit 1; }
 printf '\nRelease: %s\nURL: https://%s\n' "$release_id" "$domain"
-docker compose -p skipad -f "$app_root/compose.yaml" ps
+docker compose -p reelskip -f "$app_root/compose.yaml" ps
 trap - EXIT

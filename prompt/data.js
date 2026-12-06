@@ -171,7 +171,7 @@ export async function importSnapshot(db, snapshot) {
         id: row.id,
         createdAt: new Date(row.created_at).toISOString(),
         source: {
-          kind: "skipad-shared-model-label",
+          kind: "reelskip-shared-model-label",
           snapshotAt: snapshot.capturedAt,
           reviewed: false,
         },

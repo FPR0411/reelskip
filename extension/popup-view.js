@@ -1,6 +1,6 @@
-globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOptions }) {
+globalThis.ReelSkipPopup = function mountPopup({ root, background, command, openOptions }) {
   const $ = (id) => root.getElementById(id);
-  const P = globalThis.SkipAdPlayer;
+  const P = globalThis.ReelSkipPlayer;
   const actionNames = ["analyze", "refresh", "online", "toggle", "skip", "undo", "upload", "edit"];
   let active;
   let current;
@@ -38,13 +38,13 @@ globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOp
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const videoBase = () => current?.video?.bvid || "skipad";
+  const videoBase = () => current?.video?.bvid || "reelskip";
 
   async function page(action, index, extra) {
     let result;
     try {
       result = await command(active.tabId, {
-        type: "SKIPAD_CONTROL",
+        type: "REELSKIP_CONTROL",
         action,
         route: current?.video?.route,
         recordToken: current?.recordToken || "",
@@ -264,7 +264,7 @@ globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOp
   }
   function exportFile(kind) {
     const record = current?.record;
-    const X = globalThis.SkipAdExport;
+    const X = globalThis.ReelSkipExport;
     if (!record || !X) {
       return;
     }
@@ -275,18 +275,18 @@ globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOp
         $("transcript-status").textContent = "暂无字幕可导出，请先展开字幕。";
         return;
       }
-      download(`${base}-skipad.srt`, X.cuesToSrt(cues, record.segments), "application/x-subrip");
+      download(`${base}-reelskip.srt`, X.cuesToSrt(cues, record.segments), "application/x-subrip");
     } else if (kind === "csv") {
-      download(`${base}-skipad.csv`, X.segmentsToCsv(record.segments), "text/csv");
+      download(`${base}-reelskip.csv`, X.segmentsToCsv(record.segments), "text/csv");
     } else if (kind === "outline-csv") {
       const sections = Array.isArray(record.sections) ? record.sections : [];
       if (!sections.length) {
         return;
       }
-      download(`${base}-skipad-outline.csv`, X.sectionsToCsv(sections), "text/csv");
+      download(`${base}-reelskip-outline.csv`, X.sectionsToCsv(sections), "text/csv");
     } else if (kind === "json") {
       const doc = X.buildExport(record, { cues: transcriptData?.cues || null, now: Date.now() });
-      download(`${base}-skipad.json`, JSON.stringify(doc, null, 2), "application/json");
+      download(`${base}-reelskip.json`, JSON.stringify(doc, null, 2), "application/json");
     }
   }
   function startEditing() {
@@ -358,7 +358,7 @@ globalThis.SkipAdPopup = function mountPopup({ root, background, command, openOp
       problem ||
       (!current?.busy && current?.warning) ||
       current?.message ||
-      (active?.video ? "正在连接视频页…" : "打开 B站视频后，点击工具栏的 SkipAd 图标即可操作。");
+      (active?.video ? "正在连接视频页…" : "打开 B站视频后，点击工具栏的 ReelSkip 图标即可操作。");
     $("status").classList.toggle("error", Boolean(problem) || current?.stage === "error");
     for (const name of actionNames) {
       $(name).disabled = !available || busy;

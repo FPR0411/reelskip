@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="store/icons/skipad-logo.svg" width="96" height="96" alt="SkipAd 蓝色播放键与金色跳过箭头图标" />
+  <img src="store/icons/reelskip-logo.svg" width="96" height="96" alt="ReelSkip 蓝色播放键与金色跳过箭头图标" />
 </p>
 
-<h1 align="center">SkipAd</h1>
+<h1 align="center">ReelSkip</h1>
 
 <p align="center">用 AI 识别流媒体视频中的植入广告，在原生进度条上标记并按需跳过。</p>
 
@@ -33,7 +33,7 @@
 
 ## 实际效果
 
-![SkipAd 在页面原生进度条标记广告区间](server/site/assets/ad-markers.png)
+![ReelSkip 在页面原生进度条标记广告区间](server/site/assets/ad-markers.png)
 
 打开 [示例视频](https://www.bilibili.com/video/BV1Lmd2BAEad/) 体验共享缓存与跳过。
 
@@ -55,9 +55,9 @@
 
 ### Chrome 扩展
 
-1. 在 Chrome 工具栏的扩展菜单中固定 SkipAd。
+1. 在 Chrome 工具栏的扩展菜单中固定 ReelSkip。
 2. 需要自行识别时，在扩展设置页配置个人 API Key，并确认字幕发送授权；已有共享结果可先直接读取。
-3. 打开视频页，点击 Chrome 工具栏的 SkipAd 图标。已有缓存会直接显示；需要新识别时点击「分析当前视频」，试听广告边界后按需开启自动跳过。
+3. 打开视频页，点击 Chrome 工具栏的 ReelSkip 图标。已有缓存会直接显示；需要新识别时点击「分析当前视频」，试听广告边界后按需开启自动跳过。
 
 换用新的扩展目录时重新配置设置，按需先导出广告标记。
 

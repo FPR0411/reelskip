@@ -11,7 +11,7 @@ const source = await readFile(
 const sectionIds = ["overview", "community", "install", "examples", "features", "notes"];
 
 test("homepage has accessible native section anchors with icons, independent of JavaScript", () => {
-  const dom = new JSDOM(html, { url: "https://skipad.stackferry.xyz/" });
+  const dom = new JSDOM(html, { url: "https://reelskip.stackferry.xyz/" });
   const { document } = dom.window;
   const links = [...document.querySelectorAll("#home-navigation a")];
   assert.deepEqual(
@@ -36,7 +36,7 @@ test("homepage has accessible native section anchors with icons, independent of 
 test("homepage navigation tracks section offsets, batches updates and restores after BFCache", (t) => {
   // Synthetic scroll geometry and ResizeObserver. No network or user data is involved.
   const dom = new JSDOM(html, {
-    url: "https://skipad.stackferry.xyz/",
+    url: "https://reelskip.stackferry.xyz/",
     runScripts: "outside-only",
   });
   t.after(() => dom.window.close());

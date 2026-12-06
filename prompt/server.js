@@ -415,14 +415,14 @@ export function createLabServer({
   return server;
 }
 async function main() {
-  const port = Number(process.env.SKIPAD_LAB_PORT || 43820);
+  const port = Number(process.env.REELSKIP_LAB_PORT || 43820);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Error("本机端口应为1024至65535。");
   }
-  const server = createLabServer({ db: new LabData(process.env.SKIPAD_LAB_DATA) });
+  const server = createLabServer({ db: new LabData(process.env.REELSKIP_LAB_DATA) });
   server.listen(port, "127.0.0.1");
   await once(server, "listening");
-  console.log(`SkipAd Prompt Lab: http://127.0.0.1:${port}/`);
+  console.log(`ReelSkip Prompt Lab: http://127.0.0.1:${port}/`);
   console.log("仅本机访问；执行按钮才发送字幕到所选服务商。数据和运行记录保持本地。");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

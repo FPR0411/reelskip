@@ -4,20 +4,20 @@ umask 077
 release=${1:?release id}
 expected=${2:?archive SHA256}
 previous=${3:?previous release}
-root=/srv/skipad
-config=/etc/nginx/sites-available/skipad
+root=/srv/reelskip
+config=/etc/nginx/sites-available/reelskip
 [[ $EUID -eq 0 && $release =~ ^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ && $expected =~ ^[a-f0-9]{64}$ ]]
-[[ $previous =~ ^/srv/skipad/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]]
+[[ $previous =~ ^/srv/reelskip/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]]
 [[ -L $root/current && $(readlink -f "$root/current") == "$previous" ]]
-grep -q '^# Managed by SkipAd deployment\.' "$config"
-bundle="/tmp/skipad-site-$release.tar.gz"
+grep -q '^# Managed by ReelSkip deployment\.' "$config"
+bundle="/tmp/reelskip-site-$release.tar.gz"
 printf '%s  %s\n' "$expected" "$bundle" | sha256sum --check -
 while IFS= read -r file; do
     case "$file" in
         server/app.js|server/store.js|server/validation.js|server/deploy/nginx.conf) ;;
         site/index.html|site/privacy.html|site/site.css|site/stats.js|site/assets/site-icon.svg|site/assets/navigation.js|site/assets/icon.png|site/assets/ad-markers.png|site/assets/auto-skip.png) ;;
-        site/downloads/skipad.zip|site/downloads/skipad.zip.sha256) ;;
-        site/downloads/skipad-*.zip|site/downloads/skipad-*.zip.sha256) ;;
+        site/downloads/reelskip.zip|site/downloads/reelskip.zip.sha256) ;;
+        site/downloads/reelskip-*.zip|site/downloads/reelskip-*.zip.sha256) ;;
         */) ;;
         *) echo 'Unexpected site archive entry.' >&2; exit 1 ;;
     esac
@@ -29,7 +29,7 @@ destination="$root/releases/$release"
 backup="$root/backups/site-$release"
 [[ ! -e $destination && ! -e $backup ]]
 snapshot="/data/backups/pre-site-$release.sqlite"
-docker compose -p skipad -f "$root/compose.yaml" exec -T -e SNAPSHOT_PATH="$snapshot" api node --input-type=module <<'JS'
+docker compose -p reelskip -f "$root/compose.yaml" exec -T -e SNAPSHOT_PATH="$snapshot" api node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import { DatabaseSync, backup } from 'node:sqlite';
 import { mkdir, access, chmod, readFile } from 'node:fs/promises';
@@ -51,7 +51,7 @@ cp -a -- "$previous" "$destination"
 tar -xzf "$bundle" --no-same-owner --no-same-permissions -C "$destination"
 find "$destination" -type d -exec chmod 0755 {} +
 find "$destination" -type f -exec chmod 0644 {} +
-cmp "$previous/site/downloads/skipad.zip" "$destination/site/downloads/skipad.zip"
+cmp "$previous/site/downloads/reelskip.zip" "$destination/site/downloads/reelskip.zip"
 install -d -m 0700 "$backup"
 cp -p "$config" "$backup/nginx.conf"
 # Retire only the two known files in the newly copied release; preserve an exact rollback copy.
@@ -73,7 +73,7 @@ rollback() {
         ln -s "$previous" "$next"
         mv -Tf -- "$next" "$root/current"
         install -m 0644 "$backup/nginx.conf" "$config"
-        docker compose -p skipad -f "$root/compose.yaml" up -d --force-recreate api
+        docker compose -p reelskip -f "$root/compose.yaml" up -d --force-recreate api
         nginx -t && systemctl reload nginx
         echo 'Restored previous website and API release.' >&2
     fi
@@ -83,7 +83,7 @@ trap rollback EXIT
 ln -s "$destination" "$next"
 mv -Tf -- "$next" "$root/current"
 changed=1
-docker compose -p skipad -f "$root/compose.yaml" up -d --force-recreate api
+docker compose -p reelskip -f "$root/compose.yaml" up -d --force-recreate api
 healthy=0
 for attempt in $(seq 1 25); do
     if curl --noproxy '*' -fsS --max-time 3 'http://127.0.0.1:8788/healthz' >"$backup/health-check.json"; then healthy=1; break; fi
@@ -93,7 +93,7 @@ done
 install -m 0644 "$destination/server/deploy/nginx.conf" "$config"
 nginx -t
 systemctl reload nginx
-domain=skipad.stackferry.xyz
+domain=reelskip.stackferry.xyz
 ready=0
 for attempt in $(seq 1 20); do
     if curl --noproxy '*' --resolve "$domain:443:127.0.0.1" -fsS --max-time 3 "https://$domain/" >"$backup/page-check.html" && ! grep -q '/results.html' "$backup/page-check.html"; then ready=1; break; fi
@@ -114,7 +114,7 @@ for attempt in $(seq 1 20); do
 done
 [[ $retired_ready -eq 1 ]] || { echo "Retired endpoint still exposed: $retired_path ($status)" >&2; exit 1; }
 curl --noproxy '*' --resolve "$domain:443:127.0.0.1" -fsS --max-time 5 "https://$domain/healthz"
-docker compose -p skipad -f "$root/compose.yaml" exec -T -e SNAPSHOT_PATH="$snapshot" api node --input-type=module <<'JS'
+docker compose -p reelskip -f "$root/compose.yaml" exec -T -e SNAPSHOT_PATH="$snapshot" api node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 const db=new DatabaseSync('/data/shared-cache.sqlite',{readOnly:true});
@@ -126,6 +126,6 @@ try {
 } finally {db.close();}
 JS
 printf '\nRelease: %s\nSnapshot: %s\n' "$release" "$snapshot"
-sha256sum "$destination/site/downloads/skipad.zip"
-docker compose -p skipad -f "$root/compose.yaml" ps
+sha256sum "$destination/site/downloads/reelskip.zip"
+docker compose -p reelskip -f "$root/compose.yaml" ps
 trap - EXIT

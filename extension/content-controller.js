@@ -1,8 +1,8 @@
-globalThis.SkipAdContent = function startContent(transport) {
+globalThis.ReelSkipContent = function startContent(transport) {
   "use strict";
   const { request, subscribe, hostId } = transport;
-  const P = globalThis.SkipAdPlayer;
-  const timeline = new globalThis.SkipAdTimeline(undefined, {
+  const P = globalThis.ReelSkipPlayer;
+  const timeline = new globalThis.ReelSkipTimeline(undefined, {
     // A section tick on the progress bar jumps to that chapter. It is a plain
     // seek, so no ad is recorded as skipped and auto-skip keeps working.
     onSection(index) {
@@ -681,7 +681,7 @@ globalThis.SkipAdContent = function startContent(transport) {
     }
   }
   const onMessage = (data) => {
-    if (data.type === "SKIPAD_PROGRESS" && data.route === ref?.route) {
+    if (data.type === "REELSKIP_PROGRESS" && data.route === ref?.route) {
       if (data.job) {
         state = { ...state, job: data.job };
       }
@@ -692,7 +692,7 @@ globalThis.SkipAdContent = function startContent(transport) {
         message = data.job?.message || data.message || message;
       }
       render();
-    } else if (data.type === "SKIPAD_SETTINGS") {
+    } else if (data.type === "REELSKIP_SETTINGS") {
       const listChanged = (key) =>
         JSON.stringify(settings[key] || []) !== JSON.stringify(data.settings[key] || []);
       const policyChanged =

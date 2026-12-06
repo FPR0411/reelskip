@@ -5,31 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="SkipAd 用 AI 读取页面字幕，识别视频中的植入广告，在原生进度条上标记并按需跳过，支持本地与共享缓存。"
+      content="ReelSkip 用 AI 读取页面字幕，识别视频中的植入广告，在原生进度条上标记并按需跳过，支持本地与共享缓存。"
     />
     <meta name="theme-color" content="#f2f7ff" />
-    <meta property="og:title" content="SkipAd — 流媒体广告跳过扩展" />
+    <meta property="og:title" content="ReelSkip — 流媒体广告跳过扩展" />
     <meta
       property="og:description"
       content="Chrome 扩展：用你自己的 AI 服务识别并自动跳过视频中的广告片段。"
     />
     <meta
       property="og:image"
-      content="https://skipad.stackferry.xyz/assets/auto-skip.png?v={{ASSET_VERSION}}"
+      content="https://reelskip.stackferry.xyz/assets/auto-skip.png?v={{ASSET_VERSION}}"
     />
-    <link rel="canonical" href="https://skipad.stackferry.xyz/" />
+    <link rel="canonical" href="https://reelskip.stackferry.xyz/" />
     <link rel="icon" type="image/svg+xml" href="/assets/site-icon.svg?v={{ASSET_VERSION}}" />
     <link rel="stylesheet" href="/site.css?v={{ASSET_VERSION}}" />
     <script src="/stats.js?v={{ASSET_VERSION}}" defer></script>
     <script src="/assets/navigation.js?v={{ASSET_VERSION}}" defer></script>
-    <title>SkipAd — 流媒体广告跳过扩展</title>
+    <title>ReelSkip — 流媒体广告跳过扩展</title>
   </head>
   <body class="home-page">
     <a class="skip-link" href="#main">跳到正文</a>
     <header class="site-header wrap">
-      <a class="brand" href="/" aria-label="SkipAd 首页"
+      <a class="brand" href="/" aria-label="ReelSkip 首页"
         ><img src="/assets/site-icon.svg?v={{ASSET_VERSION}}" width="34" height="34" alt="" /><span
-          >SkipAd</span
+          >ReelSkip</span
         ><span class="version">{{VERSION}}</span></a
       >
       <nav aria-label="主导航">
@@ -46,7 +46,7 @@
             <rect x="14" y="14" width="7" height="7" rx="2" /></svg
           >功能</a
         >
-        <a href="/downloads/skipad.zip" download
+        <a href="/downloads/reelskip.zip" download
           ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 4v11" />
             <path d="m7 11 5 5 5-5" />
@@ -57,7 +57,7 @@
     </header>
     <main id="main" class="wrap home-layout" tabindex="-1">
       <aside class="home-sidebar" aria-label="页面目录">
-        <p class="sidebar-caption">了解 SkipAd</p>
+        <p class="sidebar-caption">了解 ReelSkip</p>
         <nav id="home-navigation" aria-label="首页分区导航">
           <a href="#overview" aria-current="location"
             ><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -102,7 +102,7 @@
         <section class="intro" id="overview" aria-labelledby="overview-title" tabindex="-1">
           <div class="intro-heading">
             <div>
-              <p class="eyebrow">SKIPAD / 浏览器工具</p>
+              <p class="eyebrow">REELSKIP / 浏览器工具</p>
               <h1 id="overview-title">流媒体广告跳过扩展</h1>
             </div>
             <img
@@ -110,14 +110,14 @@
               src="/assets/site-icon.svg?v={{ASSET_VERSION}}"
               width="96"
               height="96"
-              alt="SkipAd 蓝色播放键与金色跳过箭头图标"
+              alt="ReelSkip 蓝色播放键与金色跳过箭头图标"
             />
           </div>
           <p class="lead">从视频字幕中识别赞助口播等广告片段，在进度条上标记，并按设置自动跳过。</p>
           <p>识别使用你自己的 AI 服务 API Key。已有结果会优先从本地或共享缓存读取。</p>
           <div class="download-row">
             <a class="download" href="#install">选择安装方式</a
-            ><a href="/downloads/skipad.zip" download>下载扩展 ZIP</a>
+            ><a href="/downloads/reelskip.zip" download>下载扩展 ZIP</a>
           </div>
           <p class="release-note">
             本站 ZIP 为 v{{VERSION}}，由仓库中的 <code>extension/</code> 目录直接打包。
@@ -146,25 +146,25 @@
         </section>
 
         <section id="install" class="section install" aria-labelledby="install-title" tabindex="-1">
-          <h2 id="install-title">安装 SkipAd</h2>
+          <h2 id="install-title">安装 ReelSkip</h2>
           <div class="install-panels">
             <section class="install-panel" id="install-chrome-panel">
               <h3>安装 Chrome 扩展</h3>
               <p class="note">Chrome 120+ · 本站 ZIP v{{VERSION}}</p>
               <div class="download-row">
-                <a class="download" href="/downloads/skipad.zip" download
+                <a class="download" href="/downloads/reelskip.zip" download
                   >下载扩展 ZIP（v{{VERSION}}）</a
                 >
-                <a href="/downloads/skipad-{{VERSION}}.zip.sha256">SHA-256</a>
+                <a href="/downloads/reelskip-{{VERSION}}.zip.sha256">SHA-256</a>
               </div>
               <ol class="steps">
-                <li>下载 ZIP，解压到固定文件夹，例如 <code>SkipAd</code>。</li>
+                <li>下载 ZIP，解压到固定文件夹，例如 <code>ReelSkip</code>。</li>
                 <li>在 Chrome 地址栏输入 <code>chrome://extensions</code>，开启「开发者模式」。</li>
                 <li>
                   点击「加载已解压的扩展程序」，选择包含 <code>manifest.json</code> 的文件夹。
                 </li>
                 <li>
-                  在工具栏的扩展菜单中固定 SkipAd。需要新识别时，在设置中填写个人 API Key
+                  在工具栏的扩展菜单中固定 ReelSkip。需要新识别时，在设置中填写个人 API Key
                   并确认字幕发送授权。
                 </li>
               </ol>
@@ -323,10 +323,10 @@
       </div>
     </main>
     <footer class="site-footer wrap">
-      <p>SkipAd</p>
+      <p>ReelSkip</p>
       <p class="note">本项目仅供学习交流使用，请勿用于商业用途。</p>
       <nav aria-label="页脚导航">
-        <a href="/downloads/skipad.zip" download>下载</a><a href="/privacy.html">隐私</a
+        <a href="/downloads/reelskip.zip" download>下载</a><a href="/privacy.html">隐私</a
         ><a href="/healthz">服务状态</a>
       </nav>
     </footer>

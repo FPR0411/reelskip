@@ -37,7 +37,7 @@
 
 ## 兼容性与缓存
 
-- 五列输出及内部结构化记录保持一致，`SCHEMA_VERSION=1`、设置版本2、IndexedDB `skipad-v1` 版本1和 GM 存储前缀保持。
+- 五列输出及内部结构化记录保持一致，`SCHEMA_VERSION=1`、设置版本2、IndexedDB `reelskip-v1` 版本1和 GM 存储前缀保持。
 - 在原安装身份下升级，Key、设置、本地旧记录和待上传队列保留；切换扩展ID或安装方式仍遵循各平台原有存储隔离。
 - 提示词语义变化使用新身份 `ad-cues-v4-topic`。本地和共享查询按该版本积累结果，旧记录仍留在原版本下。
 - 新后端兼容 `ad-cues-v1`、`ad-cues-v2-compact`、`ad-cues-v3-pipe`、`ad-cues-v4-topic`。两个五列版本均接受空证据列表，旧版举证要求保留。
@@ -63,7 +63,7 @@
 
 本地产物：
 
-- 扩展：`dist/skipad-0.1.7-chrome-web-store-20261001-182511.zip`，27个文件。
+- 扩展：`dist/reelskip-0.1.7-chrome-web-store-20261001-182511.zip`，27个文件。
 - ZIP SHA-256：`79a8c2943ff899c58bd2810b9e1a58f64936e93a028bc55915d528b7124d32f4`。
 - 旧版脚本：`旧版脚本产物（已下线）`，版本 `0.1.7.2`，105427字节；已检查版本、提示词及凭据隔离。
 - 与前次0.1.6交付ZIP逐文件比较，仅 `manifest.json` 和 `lib/constants.js` 内容变化。

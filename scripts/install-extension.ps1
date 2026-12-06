@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    首次安装 SkipAd：从 GitHub Releases 下载最新的扩展包，解压到一个固定的安装目录。
+    首次安装 ReelSkip：从 GitHub Releases 下载最新的扩展包，解压到一个固定的安装目录。
 
 .DESCRIPTION
     这是「加载已解压的扩展程序」方式的配套脚本，只负责把文件放好；
@@ -11,18 +11,18 @@
     安装目标目录（会自动创建）。默认指向本机 Tabbit 的安装目录。
 
 .PARAMETER Repo
-    GitHub 仓库 owner/name，默认 FPR0411/skipad。
+    GitHub 仓库 owner/name，默认 FPR0411/reelskip。
 
 .PARAMETER AssetName
-    Release 中稳定命名的扩展包资产，默认 skipad-extension.zip。
+    Release 中稳定命名的扩展包资产，默认 reelskip-extension.zip。
 
 .PARAMETER Token
-    GitHub 访问令牌。省略时依次尝试 $env:SKIPAD_GH_TOKEN、仓库内 .tmp/gh-token.txt、匿名。
+    GitHub 访问令牌。省略时依次尝试 $env:REELSKIP_GH_TOKEN、仓库内 .tmp/gh-token.txt、匿名。
 #>
 param(
     [string]$InstallDir = "$env:LOCALAPPDATA\Tabbit\InstalledExtensions\biliskip-extension",
-    [string]$Repo = "FPR0411/skipad",
-    [string]$AssetName = "skipad-extension.zip",
+    [string]$Repo = "FPR0411/reelskip",
+    [string]$AssetName = "reelskip-extension.zip",
     [string]$Token = ""
 )
 
@@ -32,7 +32,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 function Resolve-Token {
     param([string]$Explicit, [string]$Root)
     if ($Explicit) { return $Explicit.Trim() }
-    if ($env:SKIPAD_GH_TOKEN) { return $env:SKIPAD_GH_TOKEN.Trim() }
+    if ($env:REELSKIP_GH_TOKEN) { return $env:REELSKIP_GH_TOKEN.Trim() }
     $candidate = Join-Path $Root ".tmp\gh-token.txt"
     if (Test-Path -LiteralPath $candidate) {
         return (Get-Content -LiteralPath $candidate -Raw).Trim()
@@ -41,7 +41,7 @@ function Resolve-Token {
 }
 
 $tokenValue = Resolve-Token -Explicit $Token -Root $projectRoot
-$headers = @{ "User-Agent" = "skipad-installer" }
+$headers = @{ "User-Agent" = "reelskip-installer" }
 if ($tokenValue) { $headers["Authorization"] = "token $tokenValue" }
 
 $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases" -Headers $headers -Method Get
@@ -59,13 +59,13 @@ if (Test-Path -LiteralPath $InstallDir) {
     throw "安装目录已存在：$InstallDir。升级请用 scripts/update-extension.ps1。"
 }
 
-$tempRoot = Join-Path $env:TEMP ("skipad-install-" + [guid]::NewGuid().ToString("N"))
+$tempRoot = Join-Path $env:TEMP ("reelskip-install-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 try {
     $zipPath = Join-Path $tempRoot $AssetName
     # 私有仓库的 browser_download_url 需要登录 Cookie，改用 API 资产端点 + octet-stream 才能带令牌下载。
     $downloadUrl = "https://api.github.com/repos/$Repo/releases/assets/$($target.Asset.id)"
-    $downloadHeaders = @{ "User-Agent" = "skipad-installer"; Accept = "application/octet-stream" }
+    $downloadHeaders = @{ "User-Agent" = "reelskip-installer"; Accept = "application/octet-stream" }
     if ($tokenValue) { $downloadHeaders["Authorization"] = "token $tokenValue" }
     Invoke-WebRequest -Uri $downloadUrl -Headers $downloadHeaders -OutFile $zipPath -UseBasicParsing -MaximumRedirection 10
 

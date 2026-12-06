@@ -183,7 +183,7 @@
       clearChip();
       chip = doc.createElement("button");
       chip.type = "button";
-      chip.className = "skipad-danmaku-chip";
+      chip.className = "reelskip-danmaku-chip";
       chip.textContent = `空降 ${stamp(target)} ↦`;
       chip.title = "弹幕里有人报了跳转时间，点击跳过去";
       chip.style.cssText =
@@ -273,5 +273,5 @@
   startDanmaku.parseTargetTime = parseTargetTime;
   startDanmaku.detectJumpTime = detectJumpTime;
   startDanmaku.chineseToNumber = chineseToNumber;
-  globalThis.SkipAdDanmaku = startDanmaku;
+  globalThis.ReelSkipDanmaku = startDanmaku;
 })();

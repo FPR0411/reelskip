@@ -29,7 +29,7 @@ async function fixture(t, { request, analysis = false } = {}) {
     },
   );
   t.after(() => {
-    dom.window.__skipadV1?.destroy();
+    dom.window.__reelskipV1?.destroy();
     dom.window.close();
   });
   const { window } = dom;
@@ -170,12 +170,12 @@ async function fixture(t, { request, analysis = false } = {}) {
     for (let round = 0; round < 5; round += 1) {
       await flush();
     }
-    transport.emit({ type: "SKIPAD_PROGRESS", route, job: runningJob });
+    transport.emit({ type: "REELSKIP_PROGRESS", route, job: runningJob });
     await flush();
-    transport.emit({ type: "SKIPAD_PROGRESS", route, job: doneJob });
+    transport.emit({ type: "REELSKIP_PROGRESS", route, job: doneJob });
     await flush();
   }
-  const panel = () => shadows.get(document.getElementById("skipad-extension-panel"));
+  const panel = () => shadows.get(document.getElementById("reelskip-extension-panel"));
   const emit = async (element, type, props = {}) => {
     for (const callback of callbacks.get(element)?.get(type) || []) {
       await callback({ isTrusted: true, stopPropagation() {}, preventDefault() {}, ...props });
@@ -200,7 +200,7 @@ async function fixture(t, { request, analysis = false } = {}) {
 
 test("Chrome panel reports the automatic skip, undo and repeated explicit seeks", async (t) => {
   const f = await fixture(t, { analysis: true });
-  await f.emit(f.document.querySelector(".skipad-player-button"), "click");
+  await f.emit(f.document.querySelector(".reelskip-player-button"), "click");
   f.tick();
   const video = f.document.querySelector("video");
   video.currentTime = 12;
@@ -219,14 +219,14 @@ test("Chrome panel reports the automatic skip, undo and repeated explicit seeks"
 
 test("Chrome native entry opens a private right drawer with safe settings navigation and trusted actions", async (t) => {
   const f = await fixture(t);
-  const button = f.document.querySelector(".skipad-player-button");
+  const button = f.document.querySelector(".reelskip-player-button");
   assert.ok(button);
   assert.equal(f.panel(), undefined);
   button.click();
   assert.equal(f.panel(), undefined);
   await f.emit(button, "click");
   assert.equal(f.panel().querySelector("[role=dialog]").getAttribute("aria-modal"), null);
-  assert.equal(f.document.getElementById("skipad-extension-panel").shadowRoot, null);
+  assert.equal(f.document.getElementById("reelskip-extension-panel").shadowRoot, null);
   assert.equal(f.panel().querySelectorAll(".project-links a").length, 1);
   const projectIcons = f.panel().querySelectorAll(".project-links a svg");
   assert.equal(projectIcons.length, 1);
@@ -247,7 +247,7 @@ test("Chrome native entry opens a private right drawer with safe settings naviga
 
 test("player entry matches the native 22px control row without baseline or padding drift", async (t) => {
   const f = await fixture(t);
-  const button = f.document.querySelector(".skipad-player-button");
+  const button = f.document.querySelector(".reelskip-player-button");
   const icon = button.querySelector("svg");
   assert.equal(button.style.height, "22px");
   assert.equal(button.style.padding, "0px");
@@ -274,14 +274,17 @@ test("player entry matches the native 22px control row without baseline or paddi
 
 test("drawer survives fullscreen and SPA, controls remount once and BFCache restores lifecycle", async (t) => {
   const f = await fixture(t);
-  await f.emit(f.document.querySelector(".skipad-player-button"), "click");
+  await f.emit(f.document.querySelector(".reelskip-player-button"), "click");
   const player = f.document.querySelector(".bpx-player-container");
   Object.defineProperty(f.document, "fullscreenElement", { value: player, configurable: true });
   f.document.dispatchEvent(new f.window.Event("fullscreenchange"));
-  assert.equal(f.document.getElementById("skipad-extension-panel").parentElement, player);
+  assert.equal(f.document.getElementById("reelskip-extension-panel").parentElement, player);
   Object.defineProperty(f.document, "fullscreenElement", { value: null, configurable: true });
   f.document.dispatchEvent(new f.window.Event("fullscreenchange"));
-  assert.equal(f.document.getElementById("skipad-extension-panel").parentElement, f.document.body);
+  assert.equal(
+    f.document.getElementById("reelskip-extension-panel").parentElement,
+    f.document.body,
+  );
   const controls = f.document.querySelector(".bpx-player-control-bottom-right");
   controls.replaceWith(controls.cloneNode(false));
   f.window.history.pushState({}, "", "/video/BV1pFUDBKE8Y/");
@@ -289,12 +292,15 @@ test("drawer survives fullscreen and SPA, controls remount once and BFCache rest
   await flush();
   f.tick();
   await flush();
-  assert.equal(f.document.querySelectorAll(".skipad-player-button").length, 1);
-  assert.equal(f.document.getElementById("skipad-extension-root").dataset.video, "BV1pFUDBKE8Y:p1");
+  assert.equal(f.document.querySelectorAll(".reelskip-player-button").length, 1);
+  assert.equal(
+    f.document.getElementById("reelskip-extension-root").dataset.video,
+    "BV1pFUDBKE8Y:p1",
+  );
   f.window.dispatchEvent(new f.window.PageTransitionEvent("pagehide", { persisted: true }));
   assert.equal(f.timers.size, 0);
-  assert.equal(f.document.getElementById("skipad-extension-panel"), null);
+  assert.equal(f.document.getElementById("reelskip-extension-panel"), null);
   f.window.dispatchEvent(new f.window.PageTransitionEvent("pageshow", { persisted: true }));
   await flush();
-  assert.equal(f.document.querySelectorAll(".skipad-player-button").length, 1);
+  assert.equal(f.document.querySelectorAll(".reelskip-player-button").length, 1);
 });

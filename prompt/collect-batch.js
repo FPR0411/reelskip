@@ -14,7 +14,7 @@ const COMMUNITY_GAP_MS = 500;
 const MAX_BUCKETS = 1000;
 const HEADERS = {
   Origin: "http://127.0.0.1:43820",
-  "x-ext-version": "skipad-prompt-lab/0.1",
+  "x-ext-version": "reelskip-prompt-lab/0.1",
 };
 const ROOT = path.join(DEFAULT_DATA, "community-batches");
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

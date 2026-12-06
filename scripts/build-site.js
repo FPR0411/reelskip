@@ -49,11 +49,11 @@ export async function buildSite(outputRoot, archivePath, { version: selectedVers
   }
   if (archivePath) {
     const archive = await readFile(archivePath);
-    const name = `skipad-${version}.zip`;
+    const name = `reelskip-${version}.zip`;
     const downloadRoot = path.join(outputRoot, "site/downloads");
     await mkdir(downloadRoot, { recursive: true });
     const hash = createHash("sha256").update(archive).digest("hex");
-    for (const filename of [name, "skipad.zip"]) {
+    for (const filename of [name, "reelskip.zip"]) {
       await copyFile(archivePath, path.join(downloadRoot, filename));
       await writeFile(
         path.join(downloadRoot, `${filename}.sha256`),

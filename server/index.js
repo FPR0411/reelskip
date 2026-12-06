@@ -17,7 +17,7 @@ if (command === "serve") {
   const cleanup = setInterval(() => store.prune(Date.now()), 600000);
   cleanup.unref();
   server.listen(config.port, config.host, () => {
-    console.log(`SkipAd shared cache listening on http://${config.host}:${config.port}`);
+    console.log(`ReelSkip shared cache listening on http://${config.host}:${config.port}`);
     console.log(
       "Submission limit: one request per IP per 1000ms; IP counts retained for seven UTC dates.",
     );
