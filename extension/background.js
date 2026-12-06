@@ -189,6 +189,15 @@ async function handle(message, sender) {
     }
     await chrome.storage.local.set(changes);
     await broadcastSettings();
+    // Turning the upload switches on should also drain records analysed while they
+    // were off. Detached on purpose: the settings page must not wait for a slow
+    // sweep, and syncPending() coalesces with the sweep a finished analysis starts.
+    const openedUpload =
+      (!current.sharedUpload && settings.sharedUpload) ||
+      (!current.autoUpload && settings.autoUpload);
+    if (openedUpload && settings.sharedUpload && settings.autoUpload) {
+      void service.syncPending({ automatic: true }).catch(() => {});
+    }
     return publicSettings(await fullSettings());
   }
   if (message.type === "GET_CACHE") {

@@ -935,3 +935,96 @@ test("a custom provider can read published shared records", async (t) => {
   assert.equal(result.record.model, "hy4flash-free");
   assert.equal(f.count.model, 0, "a shared hit needs no model call");
 });
+
+test("syncPending backfills records analysed before upload was enabled", async (t) => {
+  const f = await uploadFixture();
+  t.after(async () => (await f.db.open()).close());
+  // Analyse with the upload switches off: the record is stored but never submitted.
+  f.settings.sharedUpload = false;
+  f.settings.autoUpload = false;
+  const first = await f.service.analyze(ref);
+  assert.equal(first.job.status, "done");
+  assert.equal(f.requests.length, 0);
+  assert.deepEqual(
+    await f.service.syncPending({ automatic: true }),
+    { total: 0, sent: 0, failed: 0, skipped: 0 },
+    "nothing is swept while uploads stay disabled",
+  );
+  // Turning the switches on drains the earlier record without a manual click.
+  f.settings.sharedUpload = true;
+  f.settings.autoUpload = true;
+  const swept = await f.service.syncPending({ automatic: true });
+  assert.deepEqual(swept, { total: 1, sent: 1, failed: 0, skipped: 0 });
+  assert.equal(f.requests.length, 1);
+  assert.equal(new URL(f.requests[0].url).pathname, "/v1/candidates");
+  assert.equal((await f.db.all("outbox"))[0].status, "sent");
+  // A second sweep reuses the receipt instead of resubmitting the same payload.
+  const again = await f.service.syncPending({ automatic: true });
+  assert.deepEqual(again, { total: 1, sent: 0, failed: 0, skipped: 1 });
+  assert.equal(f.requests.length, 1);
+});
+
+test("concurrent syncPending calls share one sweep instead of double submitting", async (t) => {
+  const f = await uploadFixture();
+  t.after(async () => (await f.db.open()).close());
+  f.settings.sharedUpload = false;
+  f.settings.autoUpload = false;
+  await f.service.analyze(ref);
+  f.settings.sharedUpload = true;
+  f.settings.autoUpload = true;
+  // A settings save, a finished analysis and a manual sweep can all ask at once.
+  const results = await Promise.all([
+    f.service.syncPending({ automatic: true }),
+    f.service.syncPending({ automatic: true }),
+    f.service.syncPending({ automatic: true }),
+  ]);
+  for (const result of results) {
+    assert.deepEqual(result, { total: 1, sent: 1, failed: 0, skipped: 0 });
+  }
+  assert.equal(f.requests.length, 1, "the shared lock submits the payload once");
+});
+
+test("syncPending records a failure without aborting and retries it later", async (t) => {
+  const f = await uploadFixture();
+  t.after(async () => (await f.db.open()).close());
+  f.settings.sharedUpload = false;
+  f.settings.autoUpload = false;
+  await f.service.analyze(ref);
+  f.settings.sharedUpload = true;
+  f.settings.autoUpload = true;
+  const original = f.shared.upload.bind(f.shared);
+  f.shared.upload = async () => {
+    throw new AppError("SHARED_NETWORK", "共享服务暂时不可用，本地数据仍可使用。");
+  };
+  const failed = await f.service.syncPending({ automatic: true });
+  assert.deepEqual(failed, { total: 1, sent: 0, failed: 1, skipped: 0 });
+  assert.equal((await f.db.all("outbox"))[0].status, "error");
+  assert.equal(f.requests.length, 0, "the failing transport never reached the network");
+  // The failed row stays pending, so the next sweep retries it.
+  f.shared.upload = original;
+  const retried = await f.service.syncPending({ automatic: true });
+  assert.deepEqual(retried, { total: 1, sent: 1, failed: 0, skipped: 0 });
+  assert.equal(f.requests.length, 1);
+});
+
+test("a manual edit drops its stale receipt so the next sweep resubmits", async (t) => {
+  const f = await uploadFixture();
+  t.after(async () => (await f.db.open()).close());
+  f.settings.sharedUpload = false;
+  f.settings.autoUpload = false;
+  const created = await f.service.analyze(ref);
+  f.settings.sharedUpload = true;
+  f.settings.autoUpload = true;
+  await f.service.syncPending({ automatic: true });
+  assert.equal(f.requests.length, 1);
+  assert.equal((await f.db.all("outbox"))[0].status, "sent");
+  // Correcting the markers changes the payload, so the old receipt must go.
+  await f.service.editRecord(created.record.key, {
+    segments: [{ start_id: 2, end_id: 3, start: 11.5, end: 19, brand: "改后品牌", reason: "手动" }],
+  });
+  assert.deepEqual(await f.db.all("outbox"), []);
+  const swept = await f.service.syncPending({ automatic: true });
+  assert.deepEqual(swept, { total: 1, sent: 1, failed: 0, skipped: 0 });
+  assert.equal(f.requests.length, 2);
+  assert.equal(JSON.parse(f.requests[1].init.body).segments[0].brand, "改后品牌");
+});

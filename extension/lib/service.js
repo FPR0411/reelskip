@@ -778,6 +778,10 @@ export class AnalysisService {
                 ? "已自动上传线上缓存。"
                 : "已自动提交，等待共享服务收录。";
           }
+          // Opportunistic backfill: every analysis also drains records that were
+          // analysed before upload was enabled. It runs detached so a slow or
+          // unreachable server never delays the "done" message.
+          void this.syncPending({ automatic: true }).catch(() => {});
         }
       } catch (error) {
         // Sharing is best-effort: the validated local analysis remains usable.
@@ -834,8 +838,14 @@ export class AnalysisService {
       source: record.source === "shared" ? "shared" : record.source || "deepseek",
       createdAt: record.createdAt,
     };
-    // A manual edit changes the payload; drop the previous upload receipt so a
+    // A manual edit changes the payload; drop the previous upload receipts so a
     // fresh candidate can be submitted, but keep the record identity stable.
+    // Without this the background sweep would see a "sent" row and skip the edit.
+    for (const row of await this.db.all("outbox")) {
+      if (row.recordKey === key) {
+        await this.db.remove("outbox", row.id);
+      }
+    }
     await this.db.put("records", updated);
     await this.db.log({ type: "manual-edit", route: record.video_key });
     return { record: publicRecord(updated) };
@@ -875,5 +885,60 @@ export class AnalysisService {
       await this.db.put("outbox", { ...entry, status: "error", error: safeError(error) });
       throw error;
     }
+  }
+  // Backfill everything this browser has analysed but never pushed: turning the
+  // upload switch on should not leave earlier records stranded. Runs are serial and
+  // share one lock, so a settings save, a finished analysis and a manual sweep can
+  // all ask for a sync without flooding the server or duplicating submissions.
+  async syncPending({ automatic = true } = {}) {
+    if (this.syncTail) {
+      return this.syncTail;
+    }
+    this.syncTail = this.runSyncPending({ automatic }).finally(() => {
+      this.syncTail = null;
+    });
+    return this.syncTail;
+  }
+  async runSyncPending({ automatic }) {
+    const settings = await this.settings();
+    if (automatic && (!settings.sharedUpload || !settings.autoUpload)) {
+      return { total: 0, sent: 0, failed: 0, skipped: 0 };
+    }
+    if (!settings.sharedUpload) {
+      return { total: 0, sent: 0, failed: 0, skipped: 0 };
+    }
+    const origin = sharedOrigin(settings.sharedBaseUrl);
+    assert(origin, "SHARED_CONFIG", "请配置共享服务域名。");
+    const records = (await this.db.all("records")).sort((a, b) => a.createdAt - b.createdAt);
+    const receipts = await this.db.all("outbox");
+    // A record is pending when its current payload has no matching "sent" row. Rows
+    // are keyed by payload hash, so an edited record is pending again by construction.
+    const sent = new Set(receipts.filter((row) => row.status === "sent").map((row) => row.id));
+    const result = { total: records.length, sent: 0, failed: 0, skipped: 0 };
+    for (const record of records) {
+      if (exemptVideo(record.video, settings)) {
+        result.skipped += 1;
+        continue;
+      }
+      const candidate = await this.shared.candidate(record);
+      if (sent.has(`${origin}:${candidate.id}`)) {
+        result.skipped += 1;
+        continue;
+      }
+      try {
+        await this.upload(record.key, { automatic });
+        result.sent += 1;
+      } catch (error) {
+        // One unreachable record must not abort the sweep; keep going and report the count.
+        result.failed += 1;
+        await this.db.log({
+          type: "sync-error",
+          route: record.video_key,
+          code: safeError(error).code,
+        });
+      }
+    }
+    await this.db.log({ type: "sync-done", ...result });
+    return result;
   }
 }
