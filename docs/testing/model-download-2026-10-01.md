@@ -4,7 +4,7 @@
 
 ## 实现
 
-- SenseVoiceSmall INT8原样镜像到 `skipad.example.com`，固定哈希命名。
+- SenseVoiceSmall INT8原样镜像到 `skipad.stackferry.xyz`，固定哈希命名。
 - 主权重239,233,841字节；SHA-256为
   `c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51`。
 - 后端Nginx直接提供文件，运行API与数据库保持原状；来源说明与许可一同提供。

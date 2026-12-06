@@ -50,7 +50,7 @@ globalThis.SkipAdPlayerPanel = function createPlayerPanel({
       <section class="skipad-drawer" role="dialog" aria-label="SkipAd 视频面板" style="pointer-events:auto">
         <div class="drawer-toolbar"><span>视频助手</span><button id="close-panel" type="button" aria-label="关闭面板">×</button></div>
         <div class="drawer-scroll">${assets.html}${extraHtml}</div>
-        <nav class="project-links" aria-label="项目链接"><a href="https://skipad.example.com/" target="_blank" rel="noopener noreferrer"><span class="project-link-icon" aria-hidden="true">${assets.homeIcon}</span>项目主页</a></nav>
+        <nav class="project-links" aria-label="项目链接"><a href="https://skipad.stackferry.xyz/" target="_blank" rel="noopener noreferrer"><span class="project-link-icon" aria-hidden="true">${assets.homeIcon}</span>项目主页</a></nav>
       </section>`;
     parent().append(host);
     button?.setAttribute("aria-expanded", "true");

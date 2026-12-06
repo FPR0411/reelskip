@@ -102,9 +102,9 @@ try {
   console.log(JSON.stringify({ recordsPreserved: true, promptV6: true }));
 } finally { db.close(); }
 JS
-curl --noproxy '*' -fsS --max-time 5 --resolve skipad.example.com:443:127.0.0.1 https://skipad.example.com/healthz
+curl --noproxy '*' -fsS --max-time 5 --resolve skipad.stackferry.xyz:443:127.0.0.1 https://skipad.stackferry.xyz/healthz
 for metric in videos segments saved-time; do
-    curl --noproxy '*' -fsS --max-time 5 --resolve skipad.example.com:443:127.0.0.1 "https://skipad.example.com/v1/badges/$metric" |
+    curl --noproxy '*' -fsS --max-time 5 --resolve skipad.stackferry.xyz:443:127.0.0.1 "https://skipad.stackferry.xyz/v1/badges/$metric" |
         grep -q '"schemaVersion":1'
 done
 printf '\nRelease: %s\nBackup: %s\n' "$release_id" "$snapshot"

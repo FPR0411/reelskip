@@ -14,7 +14,7 @@ function fixture() {
   // Tiny fixed bytes and in-memory Cache/Web Locks, never the real 239MB model.
   const bytes = new Uint8Array([1, 2, 3, 4]);
   const model = {
-    url: "https://skipad.example.com/models/test.onnx",
+    url: "https://skipad.stackferry.xyz/models/test.onnx",
     legacyUrl: "https://huggingface.co/test.onnx",
     bytes: bytes.length,
     sha256: createHash("sha256").update(bytes).digest("hex"),

@@ -90,7 +90,7 @@ done
 install -m 0644 "$destination/server/deploy/nginx.conf" "$config"
 nginx -t
 systemctl reload nginx
-domain=skipad.example.com
+domain=skipad.stackferry.xyz
 ready=0
 for attempt in $(seq 1 20); do
     if curl --noproxy '*' --resolve "$domain:443:127.0.0.1" -fsS --max-time 3 "https://$domain/" >"$backup/page-check.html" && ! grep -q '/results.html' "$backup/page-check.html"; then ready=1; break; fi

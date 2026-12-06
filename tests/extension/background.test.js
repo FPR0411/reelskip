@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { IDBFactory } from "fake-indexeddb";
-import { DEFAULT_SETTINGS } from "../../extension/lib/constants.js";
+import { DEFAULT_SETTINGS, SETTINGS_VERSION } from "../../extension/lib/constants.js";
 import { ref } from "./fixtures.js";
 
 test("background startup, sender checks and network-error response preserve secret isolation", async () => {
@@ -82,7 +82,7 @@ test("background startup, sender checks and network-error response preserve secr
     );
     assert.equal(fetchCalls, 1);
     const ui = { id: "test-extension", url: "chrome-extension://test-extension/options.html" };
-    assert.equal(data.settingsVersion, 6);
+    assert.equal(data.settingsVersion, SETTINGS_VERSION);
     assert.equal((await request({ type: "GET_SETTINGS" }, ui)).data.hasSharedToken, true);
     const changedOrigin = await request(
       {

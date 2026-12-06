@@ -7,7 +7,7 @@ expected_sha=${2:?bundle SHA256 required}
 release_id=${3:?release id required}
 app_root=/srv/skipad
 nginx_conf=/etc/nginx/conf.d/skipad.conf
-domain=skipad.example.com
+domain=skipad.stackferry.xyz
 image=node:24.21.0-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
 
 [[ $EUID -eq 0 ]] || { echo 'Run deployment as root.' >&2; exit 1; }

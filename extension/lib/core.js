@@ -1,7 +1,7 @@
 import {
   DEFAULT_SETTINGS,
   DEFAULT_SHARED_URL,
-  SETTINGS_VERSION,
+  RETIRED_SHARED_URLS,
   MODEL,
   PROMPT_VERSION,
   PRICING,
@@ -346,15 +346,22 @@ function cleanList(value, maxItems, maxLength) {
   return result;
 }
 export function migrateSharedSettings(input = {}, version = 0) {
-  if (version >= SETTINGS_VERSION || input.sharedBaseUrl) {
-    return validateSettings(input);
+  // Installs created before the online defaults existed have no server stored at all.
+  if (version < 1 && !input.sharedBaseUrl) {
+    return validateSettings({
+      ...input,
+      sharedBaseUrl: DEFAULT_SHARED_URL,
+      sharedRead: true,
+      sharedUpload: true,
+    });
   }
-  return validateSettings({
-    ...input,
-    sharedBaseUrl: DEFAULT_SHARED_URL,
-    sharedRead: true,
-    sharedUpload: true,
-  });
+  // Later builds shipped a built-in host that has since been retired. Move those to the
+  // current default, but never rewrite a domain the user entered themselves.
+  const stored = String(input.sharedBaseUrl ?? "").trim();
+  if (RETIRED_SHARED_URLS.some((retired) => retired === stored.replace(/\/+$/, ""))) {
+    return validateSettings({ ...input, sharedBaseUrl: DEFAULT_SHARED_URL });
+  }
+  return validateSettings(input);
 }
 
 export function validateSettings(input = {}) {

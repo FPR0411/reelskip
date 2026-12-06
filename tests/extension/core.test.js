@@ -23,6 +23,7 @@ import { context, labels, body, video, ref, defaults, usage } from "./fixtures.j
 import {
   DEFAULT_SETTINGS,
   DEFAULT_SHARED_URL,
+  RETIRED_SHARED_URLS,
   SETTINGS_VERSION,
 } from "../../extension/lib/constants.js";
 
@@ -60,6 +61,23 @@ test("online defaults migrate once and preserve custom servers and later opt-out
   assert.equal(migrateSharedSettings(custom, 0).sharedBaseUrl, custom.sharedBaseUrl);
   const disabled = { ...migrated, sharedRead: false, sharedUpload: false };
   assert.deepEqual(migrateSharedSettings(disabled, SETTINGS_VERSION), disabled);
+});
+
+test("retired built-in hosts move to the current default without touching custom servers", () => {
+  // Every host an earlier build shipped as the built-in service is dead now, so an
+  // install still pointing at one must be moved instead of silently failing lookups.
+  for (const retired of RETIRED_SHARED_URLS) {
+    const stored = { ...defaults, sharedBaseUrl: retired };
+    const migrated = migrateSharedSettings(stored, SETTINGS_VERSION - 1);
+    assert.equal(migrated.sharedBaseUrl, DEFAULT_SHARED_URL, retired);
+    // A switch the user turned off stays off; only the dead host is replaced.
+    assert.equal(migrated.sharedRead, stored.sharedRead, retired);
+  }
+  // A domain the user typed is theirs: only the built-in hosts are rewritten.
+  const custom = { ...defaults, sharedBaseUrl: "https://cache.example.com" };
+  const kept = migrateSharedSettings(custom, SETTINGS_VERSION - 1);
+  assert.equal(kept.sharedBaseUrl, custom.sharedBaseUrl);
+  assert.equal(migrateSharedSettings(custom, SETTINGS_VERSION).sharedBaseUrl, custom.sharedBaseUrl);
 });
 
 test("stable canonical hash and subtitle normalization", async () => {

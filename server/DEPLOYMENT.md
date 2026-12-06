@@ -27,7 +27,7 @@
 
 ## 目标机器
 
-- 服务域名：`skipad.example.com`
+- 服务域名：`skipad.stackferry.xyz`
 - SSH：通过 `SKIPAD_SSH_TARGET` 环境变量或部署脚本的 `-SshTarget` 参数传入（形如 `root@<server-address>`），使用本机已信任的服务器主机密钥。
 - DNS：该子域名由泛域名解析指向同一台服务器。
 - 2026-09-29 只读检查：OpenCloudOS 9.4、x86_64、4 核、约 8GB 内存；可用内存约 1.7GB、磁盘余量约 29GB。
@@ -39,7 +39,7 @@
 
 ```text
 Chrome 扩展
-  → https://skipad.example.com
+  → https://skipad.stackferry.xyz
   → 宿主机 Nginx（TLS + X-Real-IP 覆盖）
   → Docker Compose / skipad / api
   → 127.0.0.1:8787（Node 原生 HTTP）
@@ -165,7 +165,7 @@ docker compose -p skipad logs --tail=50 api
 docker compose -p skipad exec -T api node server/index.js stats
 docker compose -p skipad exec -T api node server/index.js recent
 docker compose -p skipad exec -T api node server/index.js revoke <submission-id>
-curl --fail https://skipad.example.com/healthz
+curl --fail https://skipad.stackferry.xyz/healthz
 ```
 
 回滚时先核对具体的旧版本目录，将 `current` 指向该目录，再针对 `api` 执行
@@ -200,7 +200,7 @@ curl --fail https://skipad.example.com/healthz
 ## 验收记录
 
 - 2026-09-29：部署版本 `20260929-173856-cc567b4ad66c` 上线，公网 HTTPS `/healthz` 返回 `200`。
-- Let's Encrypt 证书签发成功，域名 SAN 为 `skipad.example.com`，到期时间 `2026-12-28 08:37:59 UTC`。
+- Let's Encrypt 证书签发成功，域名 SAN 为 `skipad.stackferry.xyz`，到期时间 `2026-12-28 08:37:59 UTC`。
 - 首轮 Nginx 连续重载后立即探测读到了旧站点证书，自动回滚生效。部署脚本增加保持证书验证的就绪轮询后，上线成功。
 - 本地完整检查通过 107 项测试（含子用例）。真实公网 HTTPS 提交、查询、幂等、本地回填及伪造 IP 头限流验证通过，详情见 [E2E_REPORT.md](E2E_REPORT.md)。
 - Chrome `0.1.3` 已完成两个真实视频的线上读取/上传，以及广告内定位跳过、重复跳过、撤销和刷新保留验证。

@@ -1,7 +1,15 @@
 export const MODEL = "deepseek-flash";
 export const BUILD_VERSION = "0.1.4";
-export const SETTINGS_VERSION = 6;
-export const DEFAULT_SHARED_URL = "https://skipad.example.com";
+export const SETTINGS_VERSION = 7;
+export const DEFAULT_SHARED_URL = "https://skipad.stackferry.xyz";
+// Hosts that earlier builds shipped as the built-in service. None of them answers
+// any more, so an install still pointing at one is moved to DEFAULT_SHARED_URL on
+// upgrade. A domain the user typed themselves is never rewritten.
+export const RETIRED_SHARED_URLS = Object.freeze([
+  "https://skipad.example.com",
+  "https://biliskipad.bakapiano.com",
+  "https://biliadskip.example.com",
+]);
 export const DEFAULT_API_BASE_URL = "https://api.deepseek.com";
 export const PROMPT_VERSION = "ad-cues-v7-json";
 // Outline mode answers with one JSON that carries the whole-video sections plus the ads.
