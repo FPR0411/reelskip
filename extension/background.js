@@ -8,6 +8,7 @@ import {
   validateSettings,
   publicRecord,
   migrateSharedSettings,
+  sharedOrigin,
 } from "./lib/core.js";
 import { BilibiliClient } from "./lib/bilibili.js";
 import { LocalDB } from "./lib/db.js";
@@ -58,6 +59,16 @@ const ready = (async () => {
     await db.compactStoredRecords();
   } catch {
     // Migration is best-effort; the old rows still work, they are only larger.
+  }
+  // Drop failed receipts left behind by a host the user has since replaced, so the
+  // pending-upload counter reflects only rows that can still be delivered.
+  try {
+    const { settings } = await chrome.storage.local.get(["settings"]);
+    await db.pruneOutbox(
+      sharedOrigin(validateSettings(settings || DEFAULT_SETTINGS).sharedBaseUrl),
+    );
+  } catch {
+    // Pruning is best-effort; stale rows are harmless beyond the inflated counter.
   }
   // Drain records analysed while upload was off, while the shared host was
   // unreachable, or under a host the user has since replaced. Startup is the only

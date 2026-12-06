@@ -221,6 +221,20 @@ export class LocalDB {
     const transcripts = await prune("transcripts", "createdAt");
     return { contexts, transcripts };
   }
+  // Drop outbox receipts that can never be delivered: a failed row written for a
+  // host the user has since replaced (or for a retired public service). The sweep in
+  // service.js keys "already sent" on `${origin}:${candidate.id}`, so these rows are
+  // dead weight that also inflate the pending-upload count forever. Rows belonging to
+  // the current origin are kept so their real failures still retry.
+  async pruneOutbox(origin) {
+    const rows = await this.all("outbox");
+    // Without a configured host nothing is known to be stale, so nothing is dropped.
+    const stale = origin
+      ? rows.filter((row) => row?.status !== "sent" && row?.origin !== origin)
+      : [];
+    await Promise.all(stale.map((row) => this.remove("outbox", row.id)));
+    return { removed: stale.length, kept: rows.length - stale.length };
+  }
   async log(event) {
     await this.put("events", { ...event, time: Date.now() });
     const rows = await this.all("events");

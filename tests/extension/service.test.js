@@ -408,6 +408,24 @@ test("compactStoredRecords rewrites legacy v1 rows once and leaves v2 rows untou
   assert.deepEqual(await db.compactStoredRecords(), { migrated: 0, skipped: 2 });
   assert.equal((await db.get("records", "no-video")).key, "no-video");
 });
+test("pruneOutbox drops failed rows from replaced hosts and keeps deliverable ones", async () => {
+  const db = database();
+  const origin = "https://cache.example.com";
+  // A failed receipt for a retired host can never be delivered; the current host keeps
+  // its failures so they still retry, and delivered rows stay as the idempotency record.
+  await db.put("outbox", { id: "old:1", origin: "https://retired.example.com", status: "error" });
+  await db.put("outbox", { id: "current:2", origin, status: "error" });
+  await db.put("outbox", { id: "current:3", origin, status: "sent" });
+  await db.put("outbox", { id: "legacy:4", status: "error" });
+  assert.deepEqual(await db.pruneOutbox(origin), { removed: 2, kept: 2 });
+  assert.deepEqual((await db.all("outbox")).map((row) => row.id).sort(), [
+    "current:2",
+    "current:3",
+  ]);
+  // Without a configured origin nothing is known to be stale, so nothing is dropped.
+  assert.deepEqual(await db.pruneOutbox(""), { removed: 0, kept: 2 });
+  assert.equal((await db.all("outbox")).length, 2);
+});
 test("first analysis persists result; reload and non-forced analysis use zero extra model calls", async () => {
   const { service, count, db } = await fixture();
   const first = await service.analyze(ref);
