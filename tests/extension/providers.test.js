@@ -359,7 +359,7 @@ test("candidate payload is an explicit projection and stable idempotency key", a
   assert.equal(calls, 1);
 });
 
-test("candidate normalises a custom provider to the shared protocol identity", async () => {
+test("candidate preserves a custom provider model in the shared identity", async () => {
   const ctx = await context();
   const value = labels(ctx);
   const shared = new SharedClient();
@@ -369,24 +369,23 @@ test("candidate normalises a custom provider to the shared protocol identity", a
     labels: value,
     ...validateLabels(ctx, value),
   };
-  // A record produced by the user's own gateway still uploads under the built-in
-  // model and the ad-only prompt version the server accepts.
+  // A custom producer keeps its name and the approved prompt version.
   const custom = await shared.candidate({
     ...base,
     key: "custom-key",
     model: "hy4flash-free",
     promptVersion: PROMPT_VERSION,
   });
-  assert.equal(custom.payload.model, MODEL);
+  assert.equal(custom.payload.model, "hy4flash-free");
   assert.equal(custom.payload.prompt_version, PROMPT_VERSION);
-  // The identity is identical to a native record's, so the two share one cache entry.
+  // Different producer names form distinct shared-cache identities.
   const native = await shared.candidate({
     ...base,
     key: "native-key",
     model: MODEL,
     promptVersion: PROMPT_VERSION,
   });
-  assert.equal(custom.id, native.id);
+  assert.notEqual(custom.id, native.id);
 
   // A custom outline record maps to the outline version rather than the ad-only one.
   const customOutline = await shared.candidate({
@@ -397,7 +396,7 @@ test("candidate normalises a custom provider to the shared protocol identity", a
     topic: "话题",
     sections: [{ start_id: 1, end_id: 1, start: 0, end: 10, title: "开场", summary: "交代。" }],
   });
-  assert.equal(customOutline.payload.model, MODEL);
+  assert.equal(customOutline.payload.model, "hy4flash-free");
   assert.equal(customOutline.payload.prompt_version, OUTLINE_PROMPT_VERSION);
   assert.equal(customOutline.payload.topic, "话题");
   assert.equal(customOutline.payload.sections.length, 1);

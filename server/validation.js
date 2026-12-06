@@ -99,7 +99,10 @@ function validateIdentity(value) {
     "字幕指纹格式异常。",
   );
   requireValue(
-    value.model === "deepseek-flash" && ACCEPTED_PROMPT_VERSIONS.has(value.prompt_version),
+    text(value.model, 200) &&
+      !/\s/u.test(value.model) &&
+      [...value.model].every((char) => char.codePointAt(0) > 31 && char.codePointAt(0) !== 127) &&
+      ACCEPTED_PROMPT_VERSIONS.has(value.prompt_version),
     "模型或提示词版本异常。",
   );
 }

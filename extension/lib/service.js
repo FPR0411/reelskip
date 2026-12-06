@@ -522,7 +522,8 @@ export class AnalysisService {
         ? { summary: cached.summary || "", segments: cached.segments }
         : validateLabels(context, cached.labels);
       assert(
-        cached.model === model && cached.promptVersion === promptVersion,
+        (cached.source === "shared" || cached.model === model) &&
+          cached.promptVersion === promptVersion,
         "CACHE",
         "本地标记版本异常，请重新分析。",
       );
@@ -545,37 +546,42 @@ export class AnalysisService {
     if (cached && !preferShared) {
       return localResult();
     }
-    // The shared cache stores timestamps and text under the built-in model identity,
-    // independent of which provider produced them. Any configured provider can read
-    // it, and uploads are normalised to that identity in candidate(). Both ad-only and
-    // outline records can be published and fetched.
+    // The requested model is a local lookup alias. Shared results retain their
+    // producer model, including when a legacy built-in cache supplies the fallback.
     if (allowShared && settings.sharedRead) {
       try {
+        const metadata = typeof this.shared.lookupOutline === "function";
         const outline = promptVersion === OUTLINE_PROMPT_VERSION;
-        const payload = outline
+        const payload = metadata
           ? await this.shared.lookupOutline(context, settings, promptVersion)
           : await this.shared.lookup(context, settings);
         if (payload) {
-          const labels = outline ? payload.labels : payload;
+          const labels = metadata || outline ? payload.labels : payload;
+          const producerModel = payload.model || MODEL;
           const unchanged =
             cached &&
+            cached.model === producerModel &&
             canonical(cached.labels) === canonical(labels) &&
             canonical(cached.sections || []) === canonical(payload.sections || []);
           const record = unchanged
             ? {
                 ...cached,
                 ...validateLabels(context, labels),
+                model: producerModel,
                 sections: Array.isArray(payload.sections) ? payload.sections : [],
                 topic: payload.topic || cached.topic || "",
                 source: "shared",
               }
-            : this.makeRecord(context, labels, {
-                source: "shared",
-                model,
-                promptVersion,
-                topic: payload.topic,
-                sections: payload.sections,
-              });
+            : {
+                ...this.makeRecord(context, labels, {
+                  source: "shared",
+                  model: producerModel,
+                  promptVersion,
+                  topic: payload.topic,
+                  sections: payload.sections,
+                }),
+                key: cacheKey(context, model, promptVersion),
+              };
           await this.db.put("records", record);
           await this.db.log({ type: "shared-hit", route: context.video_key });
           return { record: publicRecord(record), warning: "" };

@@ -245,27 +245,31 @@ export class SharedClient {
     if (!settings.sharedRead) {
       return null;
     }
-    const query = new URLSearchParams({
-      bvid: context.video.bvid,
-      page: context.video.page,
-      cid: context.video.cid,
-      transcript_sha256: context.transcript_sha256,
-      model: MODEL,
-      prompt_version: promptVersion,
-    });
-    const payload = await this.request(settings, `/v1/segments?${query}`);
-    if (!payload) {
-      return null;
+    const models = [...new Set([settings.apiModel || MODEL, MODEL])];
+    for (const model of models) {
+      const query = new URLSearchParams({
+        bvid: context.video.bvid,
+        page: context.video.page,
+        cid: context.video.cid,
+        transcript_sha256: context.transcript_sha256,
+        model,
+        prompt_version: promptVersion,
+      });
+      const payload = await this.request(settings, `/v1/segments?${query}`);
+      if (!payload) {
+        continue;
+      }
+      assert(
+        payload.schema_version === 1 &&
+          payload.status === "published" &&
+          payload.model === model &&
+          payload.prompt_version === promptVersion,
+        "SHARED_SCHEMA",
+        "共享数据版本或发布状态不匹配。",
+      );
+      return payload;
     }
-    assert(
-      payload.schema_version === 1 &&
-        payload.status === "published" &&
-        payload.model === MODEL &&
-        payload.prompt_version === promptVersion,
-      "SHARED_SCHEMA",
-      "共享数据版本或发布状态不匹配。",
-    );
-    return payload;
+    return null;
   }
   // Fast path: fetch the newest published result for a video part by BV number alone.
   // Returns absolute segment times, so callers can skip a known ad break without first
@@ -296,13 +300,9 @@ export class SharedClient {
       evidence_ids: [...evidence_ids],
     });
     const { bvid, page, cid, duration, title, part } = record.video;
-    // The shared cache protocol only accepts the built-in model name and the two
-    // approved prompt versions. A user analysing with their own provider (a custom
-    // gateway or model) still publishes a compatible record: the cache stores the
-    // timestamps and text, not which model happened to produce them. Normalising the
-    // identity here keeps third-party analyses uploadable and also keeps ad-only
-    // payload hashes byte-stable for the built-in model.
-    const sharedModel = MODEL;
+    // Model identity describes the producer, never the reader or the cache server.
+    // Keeping the original name also prevents distinct producers sharing one key.
+    const sharedModel = record.model || MODEL;
     const sharedPromptVersion =
       record.promptVersion === OUTLINE_PROMPT_VERSION ? OUTLINE_PROMPT_VERSION : PROMPT_VERSION;
     const payload = {

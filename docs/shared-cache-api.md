@@ -57,7 +57,11 @@ Accept: application/json
 Authorization: Bearer <独立共享服务令牌，可选>
 ```
 
-无匹配返回 `404`。命中返回：
+无匹配返回 `404`。模型名允许 1–200 字符，不得包含空白、控制字符；提示词版本仍按白名单校验。不同模型保留独立缓存身份。客户端先查询当前模型，仅在未命中时回退到旧版 `deepseek-flash` 身份；鉴权、限流或响应校验失败不会触发回退。BV 快路径仍不依赖模型名。
+
+上传的 `model` 保留分析记录中的型号，不再强制改成默认型号；它是上传者报告的型号，不证明服务商实际运行了哪种模型。此前归一化写入的历史记录保留原载荷和哈希，其真实生产型号已无法从服务端恢复，不能把历史 `deepseek-flash` 标签当作真实来源的证据。读取旧缓存时也不使用读取者当前设置冒充生产型号。
+
+命中返回：
 
 ```json
 {
@@ -108,7 +112,7 @@ Authorization: Bearer <独立共享服务令牌，可选>
 | `schema_version`          | `1`                                                                       |
 | `video`                   | 白名单 `bvid/page/cid/duration/title/part`                                |
 | `transcript_sha256`       | 当前规范化上下文指纹                                                      |
-| `model`, `prompt_version` | 检测版本                                                                  |
+| `model`, `prompt_version` | 上传者报告的分析型号与受支持的提示词版本                                  |
 | `labels`                  | 与查询返回的 labels 相同字段集合                                          |
 | `segments`                | `start_id/end_id/start/end/brand/confidence/reason/evidence_ids/evidence` |
 | `evidence`                | 每段最多 10 句，每句仅 `id/from/to/content`，文本最多 500 字符            |

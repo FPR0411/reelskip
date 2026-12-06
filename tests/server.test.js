@@ -670,7 +670,7 @@ test("candidate validation constrains fields, identity, versions, timestamps and
       p.labels.transcript_sha256 = "a".repeat(64);
     },
     (p) => {
-      p.model = "other";
+      p.model = "bad model";
     },
     (p) => {
       p.prompt_version = "other";
@@ -725,7 +725,7 @@ test("query validation rejects missing, duplicate and unknown cache dimensions",
     `${base}&page=1`,
     `${base}&extra=1`,
     base.replace("page=1", "page=01"),
-    base.replace(MODEL, "unknown"),
+    base.replace(MODEL, "bad%00model"),
   ]) {
     assert.equal((await fetch(`${app.origin}/v1/segments?${value}`)).status, 400);
   }

@@ -130,7 +130,7 @@ test("automatic-upload opt-out keeps manual upload and the master opt-out gates 
 test("cache-only analysis and page preparation keep automatic upload dormant", async () => {
   const f = await uploadFixture();
   f.settings.sharedRead = true;
-  f.shared.lookup = async () => labels(f.ctx);
+  f.shared.lookupOutline = async () => ({ model: MODEL, labels: labels(f.ctx) });
   assert.equal((await f.service.analyze(ref)).record.source, "shared");
   assert.equal((await f.service.prepare(ref)).record.source, "local-cache");
   assert.equal(f.requests.length, 0);
@@ -942,11 +942,9 @@ test("outline records upload their sections next to the ad labels", async (t) =>
   assert.equal(plain.prompt_version, PROMPT_VERSION);
 });
 
-test("a custom provider uploads under the shared protocol identity", async (t) => {
+test("a custom provider uploads its real model identity", async (t) => {
   const ctx = await context();
-  // A user analysing through their own gateway: the local record keeps their model,
-  // but the uploaded payload must carry the shared protocol identity or the server
-  // rejects it as an unknown model.
+  // Both the local record and shared payload keep the producer's model name.
   const settings = {
     ...defaults,
     apiModel: "hy4flash-free",
@@ -971,10 +969,9 @@ test("a custom provider uploads under the shared protocol identity", async (t) =
   // The local record stays keyed to the user's own model so their cache is per-model.
   assert.equal(created.record.model, "hy4flash-free");
   assert.equal(created.record.key, cacheKey(ctx, "hy4flash-free", PROMPT_VERSION));
-  // The shared payload is normalised to the built-in identity so the server accepts it.
   assert.equal(f.requests.length, 1);
   const payload = JSON.parse(f.requests[0].init.body);
-  assert.equal(payload.model, MODEL);
+  assert.equal(payload.model, "hy4flash-free");
   assert.equal(payload.prompt_version, PROMPT_VERSION);
 });
 
@@ -993,7 +990,8 @@ test("a custom provider can read published shared records", async (t) => {
 
   const result = await f.service.prepare(ref);
   assert.equal(result.record.source, "shared");
-  assert.equal(result.record.model, "hy4flash-free");
+  assert.equal(result.record.model, MODEL);
+  assert.equal(result.record.key, cacheKey(ctx, "hy4flash-free"));
   assert.equal(f.count.model, 0, "a shared hit needs no model call");
 });
 
