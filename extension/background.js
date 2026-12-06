@@ -59,6 +59,12 @@ const ready = (async () => {
   } catch {
     // Migration is best-effort; the old rows still work, they are only larger.
   }
+  // Drain records analysed while upload was off, while the shared host was
+  // unreachable, or under a host the user has since replaced. Startup is the only
+  // moment guaranteed to run for a long-lived install, so the sweep cannot depend
+  // on a settings edge alone. syncPending() holds its own serial lock and returns
+  // early when both upload switches are off, so this stays cheap on every wake.
+  service.syncPending({ automatic: true }).catch(() => {});
 })();
 async function fullSettings() {
   const data = await chrome.storage.local.get([

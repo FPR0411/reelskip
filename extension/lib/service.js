@@ -36,6 +36,25 @@ function providerName(settings) {
   return model;
 }
 
+// A duplicate or revoked cache key is a terminal answer from the server, not a
+// transient failure: the shared row for this video and subtitle version already
+// exists (409) or was withdrawn by the operator (410). Both are reported as
+// delivered so the outbox stops retrying, while the receipt keeps the real outcome
+// visible to anyone inspecting local state.
+function settledReceipt(error) {
+  if (!(error instanceof AppError) || error.code !== "SHARED_HTTP") {
+    return null;
+  }
+  const status = error.details?.status;
+  if (status === 409) {
+    return { schema_version: 1, status: "accepted", duplicate: true };
+  }
+  if (status === 410) {
+    return { schema_version: 1, status: "revoked", duplicate: false };
+  }
+  return null;
+}
+
 // Manual correction keeps the model's cue anchors (start_id/end_id) intact and
 // only adjusts the fine-grained times/brand. Records are edited without reloading
 // the transcript, so validation clamps against the video duration and enforces
@@ -882,6 +901,19 @@ export class AnalysisService {
       await this.db.put("outbox", { ...entry, status: "sent", receipt, sentAt: Date.now() });
       return receipt;
     } catch (error) {
+      // A duplicate or a revoked record is final: the server already holds a row for
+      // this cache key, so retrying can never succeed. Recording it as delivered keeps
+      // the startup sweep from re-submitting it on every wake.
+      const settled = settledReceipt(error);
+      if (settled) {
+        await this.db.put("outbox", {
+          ...entry,
+          status: "sent",
+          receipt: settled,
+          sentAt: Date.now(),
+        });
+        return settled;
+      }
       await this.db.put("outbox", { ...entry, status: "error", error: safeError(error) });
       throw error;
     }

@@ -218,7 +218,13 @@ export class SharedClient {
       if (response.status === 404) {
         return null;
       }
-      assert(response.ok, "SHARED_HTTP", `共享服务返回 HTTP ${response.status}。`);
+      if (!response.ok) {
+        // Carry the status so callers can tell a real failure from a duplicate
+        // submission, which the server reports as a conflict rather than a success.
+        throw new AppError("SHARED_HTTP", `共享服务返回 HTTP ${response.status}。`, {
+          status: response.status,
+        });
+      }
       return JSON.parse(new TextDecoder().decode(await boundedBody(response, 256 * 1024)));
     } catch (error) {
       if (error instanceof AppError) {

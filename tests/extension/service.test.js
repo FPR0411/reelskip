@@ -147,7 +147,7 @@ test("automatic upload includes a successfully validated zero-ad result", async 
 });
 
 test("automatic-upload failures keep analysis successful with one attempt and a manual retry", async (t) => {
-  for (const status of [429, 409, 503]) {
+  for (const status of [429, 503]) {
     await t.test(`HTTP ${status}`, async () => {
       const f = await uploadFixture();
       let attempts = 0;
@@ -177,6 +177,49 @@ test("automatic-upload failures keep analysis successful with one attempt and a 
       );
     });
   }
+});
+
+test("a duplicate submission is recorded as delivered instead of retried forever", async () => {
+  const f = await uploadFixture();
+  let attempts = 0;
+  f.shared.fetcher = async () => {
+    attempts++;
+    return json({ error: { code: "CACHE_EXISTS", message: "synthetic" } }, { status: 409 });
+  };
+  const result = await f.service.analyze(ref);
+  assert.equal(result.job.status, "done");
+  assert.equal(result.record.segments.length, 1);
+  // A conflict means the shared cache already holds this video and subtitle
+  // version, so the analysis itself succeeded and no warning should be raised.
+  assert.equal(result.warning, "");
+  assert.equal(attempts, 1);
+  const [entry] = await f.db.all("outbox");
+  assert.equal(entry.status, "sent");
+  assert.deepEqual(entry.receipt, { schema_version: 1, status: "accepted", duplicate: true });
+  // The startup sweep must skip it, otherwise every wake would re-submit.
+  await f.service.syncPending({ automatic: true });
+  assert.equal(attempts, 1);
+  assert.equal(
+    (await f.db.all("events")).some((row) => row.type === "sync-error"),
+    false,
+  );
+});
+
+test("a revoked record is terminal and never resubmitted", async () => {
+  const f = await uploadFixture();
+  let attempts = 0;
+  f.shared.fetcher = async () => {
+    attempts++;
+    return json({ error: { code: "REVOKED", message: "synthetic" } }, { status: 410 });
+  };
+  const result = await f.service.analyze(ref);
+  assert.equal(result.job.status, "done");
+  assert.equal(result.warning, "");
+  const [entry] = await f.db.all("outbox");
+  assert.equal(entry.status, "sent");
+  assert.deepEqual(entry.receipt, { schema_version: 1, status: "revoked", duplicate: false });
+  await f.service.syncPending({ automatic: true });
+  assert.equal(attempts, 1);
 });
 
 test("missing host permission preserves the local analysis and a safe upload warning", async () => {
