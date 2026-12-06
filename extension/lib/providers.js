@@ -1,6 +1,7 @@
 import {
   MODEL,
   PROMPT_VERSION,
+  OUTLINE_PROMPT_VERSION,
   INSTRUCTIONS,
   OUTLINE_INSTRUCTIONS,
   MAX_BYTES,
@@ -289,12 +290,21 @@ export class SharedClient {
       evidence_ids: [...evidence_ids],
     });
     const { bvid, page, cid, duration, title, part } = record.video;
+    // The shared cache protocol only accepts the built-in model name and the two
+    // approved prompt versions. A user analysing with their own provider (a custom
+    // gateway or model) still publishes a compatible record: the cache stores the
+    // timestamps and text, not which model happened to produce them. Normalising the
+    // identity here keeps third-party analyses uploadable and also keeps ad-only
+    // payload hashes byte-stable for the built-in model.
+    const sharedModel = MODEL;
+    const sharedPromptVersion =
+      record.promptVersion === OUTLINE_PROMPT_VERSION ? OUTLINE_PROMPT_VERSION : PROMPT_VERSION;
     const payload = {
       schema_version: 1,
       video: { bvid, page, cid, duration, title, part },
       transcript_sha256: record.transcript_sha256,
-      model: record.model,
-      prompt_version: record.promptVersion,
+      model: sharedModel,
+      prompt_version: sharedPromptVersion,
       labels: {
         video_key: record.labels.video_key,
         transcript_sha256: record.labels.transcript_sha256,

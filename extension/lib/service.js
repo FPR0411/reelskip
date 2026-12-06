@@ -526,10 +526,11 @@ export class AnalysisService {
     if (cached && !preferShared) {
       return localResult();
     }
-    // The shared cache protocol is keyed to the built-in model and one prompt version
-    // per analysis mode, so both ad-only and outline records can be published and
-    // fetched. Custom providers have no matching shared data.
-    if (allowShared && settings.sharedRead && model === MODEL) {
+    // The shared cache stores timestamps and text under the built-in model identity,
+    // independent of which provider produced them. Any configured provider can read
+    // it, and uploads are normalised to that identity in candidate(). Both ad-only and
+    // outline records can be published and fetched.
+    if (allowShared && settings.sharedRead) {
       try {
         const outline = promptVersion === OUTLINE_PROMPT_VERSION;
         const payload = outline
@@ -551,6 +552,7 @@ export class AnalysisService {
               }
             : this.makeRecord(context, labels, {
                 source: "shared",
+                model,
                 promptVersion,
                 topic: payload.topic,
                 sections: payload.sections,

@@ -880,3 +880,58 @@ test("outline records upload their sections next to the ad labels", async (t) =>
   assert.equal(Object.hasOwn(plain, "topic"), false);
   assert.equal(plain.prompt_version, PROMPT_VERSION);
 });
+
+test("a custom provider uploads under the shared protocol identity", async (t) => {
+  const ctx = await context();
+  // A user analysing through their own gateway: the local record keeps their model,
+  // but the uploaded payload must carry the shared protocol identity or the server
+  // rejects it as an unknown model.
+  const settings = {
+    ...defaults,
+    apiModel: "hy4flash-free",
+    apiProvider: "custom",
+    sharedUpload: true,
+    autoUpload: true,
+  };
+  const f = await uploadFixture({
+    settings: async () => settings,
+    model: {
+      analyze: async () => ({
+        labels: labels(ctx),
+        model: "hy4flash-free",
+        usage: { promptTokens: 1000 },
+        elapsedMs: 5,
+      }),
+    },
+  });
+  t.after(async () => (await f.db.open()).close());
+
+  const created = await f.service.analyze(ref);
+  // The local record stays keyed to the user's own model so their cache is per-model.
+  assert.equal(created.record.model, "hy4flash-free");
+  assert.equal(created.record.key, cacheKey(ctx, "hy4flash-free", PROMPT_VERSION));
+  // The shared payload is normalised to the built-in identity so the server accepts it.
+  assert.equal(f.requests.length, 1);
+  const payload = JSON.parse(f.requests[0].init.body);
+  assert.equal(payload.model, MODEL);
+  assert.equal(payload.prompt_version, PROMPT_VERSION);
+});
+
+test("a custom provider can read published shared records", async (t) => {
+  const ctx = await context();
+  const f = await fixture({
+    settings: async () => ({
+      ...defaults,
+      apiModel: "hy4flash-free",
+      apiProvider: "custom",
+      sharedRead: true,
+    }),
+    shared: { lookup: async () => labels(ctx) },
+  });
+  t.after(async () => (await f.db.open()).close());
+
+  const result = await f.service.prepare(ref);
+  assert.equal(result.record.source, "shared");
+  assert.equal(result.record.model, "hy4flash-free");
+  assert.equal(f.count.model, 0, "a shared hit needs no model call");
+});
