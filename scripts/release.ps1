@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     一键发布 ReelSkip 新版本：打包扩展、构建官网、创建 GitHub Release 并上传全部资产。
 
@@ -7,8 +7,9 @@
       1. 从 extension/manifest.json 读取版本号；
       2. npm run pack 生成带版本号的扩展 ZIP，并额外打一份稳定命名的 reelskip-extension.zip；
       3. 构建官网并打成 site ZIP；
-      4. 在 GitHub 创建（或复用）v<版本> 的 Release，上传三个资产：
-         reelskip-extension.zip（更新通道固定用它）、带版本号的 ZIP、site ZIP。
+      4. 用固定私钥把带版本号的 ZIP 打成 CRX3（可选，找不到私钥就跳过）；
+      5. 在 GitHub 创建（或复用）v<版本> 的 Release，上传四个资产：
+         reelskip-extension.zip（更新通道固定用它）、带版本号的 ZIP、site ZIP、CRX。
     用户侧的更新脚本 scripts/update-extension.ps1 只认 reelskip-extension.zip，所以每次发版都要带上它。
 
 .PARAMETER Notes
@@ -22,11 +23,16 @@
 
 .PARAMETER Prerelease
     标记为预发布（默认是）。
+
+.PARAMETER CrxKey
+    CRX3 私钥路径。省略时依次尝试 $env:REELSKIP_CRX_KEY、仓库内 .tmp/crx-key.pem。
+    同一个扩展 ID 需要同一把私钥，所以这把钥匙要长期保存，不要提交到仓库。
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Notes,
     [string]$Token = "",
     [string]$Repo = "FPR0411/reelskip",
+    [string]$CrxKey = "",
     [switch]$Prerelease = $true
 )
 
@@ -62,7 +68,18 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $projectRoot ".tmp\site-build\site"), $siteZip)
 
-    # 4. 创建或复用 Release
+    # 4. 打成 CRX3（找不到私钥就跳过，不阻断发布）
+    $crxPath = $null
+    $crxKeyPath = if ($CrxKey) { $CrxKey } elseif ($env:REELSKIP_CRX_KEY) { $env:REELSKIP_CRX_KEY } elseif (Test-Path -LiteralPath ".tmp\crx-key.pem") { Join-Path $projectRoot ".tmp\crx-key.pem" } else { "" }
+    if ($crxKeyPath) {
+        $crxPath = Join-Path $projectRoot "dist\reelskip-$version.crx"
+        $crxJson = & node "scripts\make-crx.mjs" $versionedZip $crxPath $crxKeyPath | Out-String
+        Write-Output $crxJson
+    } else {
+        Write-Warning "没有找到 CRX 私钥，本次跳过 CRX 资产。"
+    }
+
+    # 5. 创建或复用 Release
     $headers = @{ "Authorization" = "token $tokenValue"; "User-Agent" = "reelskip-release" }
     $existing = $null
     try {
@@ -89,12 +106,15 @@ try {
     }
     if (-not $releaseId) { throw "没有拿到 Release id。" }
 
-    # 5. 上传资产
+    # 6. 上传资产
     $uploads = @(
         @{ File = $stableZip; Name = "reelskip-extension.zip"; Type = "application/zip" },
         @{ File = $versionedZip; Name = (Split-Path -Leaf $versionedZip); Type = "application/zip" },
         @{ File = $siteZip; Name = "reelskip-$version-site.zip"; Type = "application/zip" }
     )
+    if ($crxPath) {
+        $uploads += @{ File = $crxPath; Name = "reelskip-$version.crx"; Type = "application/x-chrome-extension" }
+    }
     foreach ($item in $uploads) {
         $code = curl.exe -s -X POST -H "Authorization: token $tokenValue" -H "User-Agent: reelskip-release" -H "Content-Type: $($item.Type)" --data-binary "@$($item.File)" "https://uploads.github.com/repos/$Repo/releases/$releaseId/assets?name=$($item.Name)" -o NUL -w "%{http_code}"
         Write-Output "上传 $($item.Name)：HTTP $code"
