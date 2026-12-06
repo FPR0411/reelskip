@@ -32,7 +32,7 @@ export function clientIp(request, trustedProxies = []) {
 }
 
 export function readConfig(env = process.env) {
-  const port = env.SKIPAD_PORT || "8787";
+  const port = env.SKIPAD_PORT || "8788";
   if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
     throw new Error("SKIPAD_PORT should be between 1 and 65535.");
   }

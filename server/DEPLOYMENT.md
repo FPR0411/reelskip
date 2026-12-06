@@ -31,7 +31,7 @@
 - SSH：通过 `SKIPAD_SSH_TARGET` 环境变量或部署脚本的 `-SshTarget` 参数传入（形如 `root@<server-address>`），使用本机已信任的服务器主机密钥。
 - DNS：该子域名由泛域名解析指向同一台服务器。
 - 2026-09-29 只读检查：OpenCloudOS 9.4、x86_64、4 核、约 8GB 内存；可用内存约 1.7GB、磁盘余量约 29GB。
-- 已有环境：Docker 29.3.1、Docker Compose 2.32.1、宿主机 Nginx 1.26.3、`/root/.acme.sh/acme.sh` 及其续期 cron。
+- 已有环境：Docker 29.3.1、Docker Compose 2.32.1、宿主机 Nginx 1.26.3、certbot 及其续期定时器（证书位于 `/etc/letsencrypt/live/skipad.stackferry.xyz/`）。
 
 本机代理 DNS 可能返回 `198.18.*` 映射地址，部署脚本使用已经核对并信任的服务器 IP 连接，保持严格 SSH 主机密钥检查。
 
@@ -42,7 +42,7 @@ Chrome 扩展
   → https://skipad.stackferry.xyz
   → 宿主机 Nginx（TLS + X-Real-IP 覆盖）
   → Docker Compose / skipad / api
-  → 127.0.0.1:8787（Node 原生 HTTP）
+  → 127.0.0.1:8788（Node 原生 HTTP）
   → /srv/skipad/data/shared-cache.sqlite
 
 官网访客
@@ -59,18 +59,18 @@ Chrome 扩展
 
 ## 路径
 
-| 路径                                 | 内容                             |
-| ------------------------------------ | -------------------------------- |
-| `/srv/skipad/releases/<release-id>/` | 独立版本的运行代码               |
-| `/srv/skipad/current`                | 当前版本符号链接                 |
-| `/srv/skipad/current/site/`          | 官网静态文件与扩展 ZIP 下载      |
-| `/srv/skipad/compose.yaml`           | 当前 Compose 配置                |
-| `/srv/skipad/service.env`            | 可选共享服务令牌等私密运行配置   |
-| `/srv/skipad/data/`                  | 持久化 SQLite 文件与 WAL         |
-| `/srv/skipad/backups/<release-id>/`  | 升级前 Compose 和 Nginx 配置备份 |
-| `/etc/nginx/conf.d/skipad.conf`      | 本服务的独立虚拟主机             |
-| `/etc/skipad/tls/`                   | 本域名证书和私钥                 |
-| `/var/lib/skipad/acme/`              | HTTP-01 验证目录                 |
+| 路径                                           | 内容                                         |
+| ---------------------------------------------- | -------------------------------------------- |
+| `/srv/skipad/releases/<release-id>/`           | 独立版本的运行代码                           |
+| `/srv/skipad/current`                          | 当前版本符号链接                             |
+| `/srv/skipad/current/site/`                    | 官网静态文件与扩展 ZIP 下载                  |
+| `/srv/skipad/compose.yaml`                     | 当前 Compose 配置                            |
+| `/srv/skipad/service.env`                      | 可选共享服务令牌等私密运行配置               |
+| `/srv/skipad/data/`                            | 持久化 SQLite 文件与 WAL                     |
+| `/srv/skipad/backups/<release-id>/`            | 升级前 Compose 和 Nginx 配置备份             |
+| `/etc/nginx/sites-available/skipad`            | 本服务的独立虚拟主机（`sites-enabled` 软链） |
+| `/etc/letsencrypt/live/skipad.stackferry.xyz/` | 本域名证书和私钥（certbot 管理）             |
+| `/var/lib/skipad/acme/`                        | HTTP-01 验证目录                             |
 
 配置备份与数据库备份分别管理。数据库备份采用 SQLite 一致性快照，并按业务留存策略保管；升级前涉及数据库结构变更时应先完成快照。
 
@@ -127,8 +127,8 @@ powershell -NoProfile -File server/deploy.ps1 -ExtensionArchive dist/skipad-0.1.
 指定 ZIP 会先运行 `verify`，并逐文件比对 ZIP 与当前 `extension/` 源码的哈希；二者一致后才发布。
 
 远程脚本核对 SHA-256、目录所有权标记和端口，创建独立版本，启动并验证容器及官网首页；
-首次部署使用现有 acme.sh 申请该域名证书，安装后配置 Nginx 平滑重载。
-证书续期沿用现有 acme.sh cron，部署注册的 reload 命令先执行 `nginx -t` 再重载。
+首次部署前用 certbot 申请该域名证书，部署脚本只校验证书存在与有效期，安装后配置 Nginx 平滑重载。
+证书续期沿用 certbot 定时器；部署前若证书剩余有效期不足一天会直接中止并提示先执行 `certbot renew`。
 
 部署失败时尝试恢复上一版本和此前的本服务虚拟主机；数据库目录保持原样。
 每次部署保留旧版本目录，供明确选择回滚目标。

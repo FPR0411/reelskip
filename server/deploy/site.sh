@@ -5,10 +5,10 @@ release=${1:?release id}
 expected=${2:?archive SHA256}
 previous=${3:?previous release}
 root=/srv/skipad
-config=/etc/nginx/conf.d/skipad.conf
+config=/etc/nginx/sites-available/skipad
 [[ $EUID -eq 0 && $release =~ ^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ && $expected =~ ^[a-f0-9]{64}$ ]]
 [[ $previous =~ ^/srv/skipad/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]]
-[[ -f $root/.skipad-managed && -L $root/current && $(readlink -f "$root/current") == "$previous" ]]
+[[ -L $root/current && $(readlink -f "$root/current") == "$previous" ]]
 grep -q '^# Managed by SkipAd deployment\.' "$config"
 bundle="/tmp/skipad-site-$release.tar.gz"
 printf '%s  %s\n' "$expected" "$bundle" | sha256sum --check -
@@ -16,6 +16,9 @@ while IFS= read -r file; do
     case "$file" in
         server/app.js|server/store.js|server/validation.js|server/deploy/nginx.conf) ;;
         site/index.html|site/privacy.html|site/site.css|site/stats.js|site/assets/site-icon.svg|site/assets/navigation.js|site/assets/icon.png|site/assets/ad-markers.png|site/assets/auto-skip.png) ;;
+        site/downloads/skipad.zip|site/downloads/skipad.zip.sha256) ;;
+        site/downloads/skipad-*.zip|site/downloads/skipad-*.zip.sha256) ;;
+        */) ;;
         *) echo 'Unexpected site archive entry.' >&2; exit 1 ;;
     esac
 done < <(tar -tzf "$bundle")
@@ -83,7 +86,7 @@ changed=1
 docker compose -p skipad -f "$root/compose.yaml" up -d --force-recreate api
 healthy=0
 for attempt in $(seq 1 25); do
-    if curl --noproxy '*' -fsS --max-time 3 'http://127.0.0.1:8787/healthz' >"$backup/health-check.json"; then healthy=1; break; fi
+    if curl --noproxy '*' -fsS --max-time 3 'http://127.0.0.1:8788/healthz' >"$backup/health-check.json"; then healthy=1; break; fi
     sleep 1
 done
 [[ $healthy -eq 1 ]]

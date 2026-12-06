@@ -43,7 +43,7 @@ v3及以后允许证据列表为空，其他身份、编号、时间区间和上
 npm run server
 ```
 
-默认监听 `127.0.0.1:8787`，数据库自动创建为 `data/shared-cache.sqlite`。
+默认监听 `127.0.0.1:8788`，数据库自动创建为 `data/shared-cache.sqlite`。
 运行服务直接使用项目代码和 Node 标准库，开发依赖用于测试和静态检查。
 
 需要自定义配置时，将 `.env.example` 复制为同目录 `.env`，修改后运行：
@@ -55,7 +55,7 @@ node --env-file=server/.env server/index.js
 | 配置                     | 默认值                          | 含义                                                            |
 | ------------------------ | ------------------------------- | --------------------------------------------------------------- |
 | `SKIPAD_HOST`            | `127.0.0.1`                     | 监听地址                                                        |
-| `SKIPAD_PORT`            | `8787`                          | 监听端口                                                        |
+| `SKIPAD_PORT`            | `8788`                          | 监听端口                                                        |
 | `SKIPAD_DB_PATH`         | 项目 `data/shared-cache.sqlite` | SQLite 文件路径                                                 |
 | `SKIPAD_SHARED_TOKEN`    | 空                              | 可选独立共享令牌；填写后查询和提交都须带该令牌                  |
 | `SKIPAD_TRUSTED_PROXIES` | 空                              | 可信代理的实际连接 IP，逗号分隔；只有这些连接可提供 `X-Real-IP` |
@@ -104,7 +104,7 @@ node --env-file=server/.env server/index.js
 ## 公开域名接入
 
 1. 在同一台服务器运行 Node 服务，保持监听 `127.0.0.1`。
-2. 用现有 Nginx 的 HTTPS 域名转发到 `127.0.0.1:8787`，参考 `nginx.conf.example`。
+2. 用现有 Nginx 的 HTTPS 域名转发到 `127.0.0.1:8788`，参考 `nginx.conf.example`。
 3. 设置 `SKIPAD_TRUSTED_PROXIES=127.0.0.1,::1`。Nginx 必须用 `$remote_addr` **覆盖** `X-Real-IP`。
 4. 插件设置中填写公开 HTTPS 域名根地址，分别开启共享读取或上传并授权域名；配置令牌时两端使用同值。
 5. 新分析结果按设置自动上传；也可在工具栏弹窗点击「上传到线上缓存」，再点击「读取线上缓存」验证；其他浏览器可复用该标记。

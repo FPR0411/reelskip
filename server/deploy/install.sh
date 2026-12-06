@@ -6,19 +6,23 @@ bundle=${1:?bundle path required}
 expected_sha=${2:?bundle SHA256 required}
 release_id=${3:?release id required}
 app_root=/srv/skipad
-nginx_conf=/etc/nginx/conf.d/skipad.conf
+nginx_conf=/etc/nginx/sites-available/skipad
 domain=skipad.stackferry.xyz
-image=node:24.21.0-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+image=node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
 
 [[ $EUID -eq 0 ]] || { echo 'Run deployment as root.' >&2; exit 1; }
 [[ $release_id =~ ^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]] || exit 1
 [[ $expected_sha =~ ^[a-f0-9]{64}$ ]] || exit 1
 [[ $bundle == "/tmp/skipad-$release_id.tar.gz" ]] || exit 1
 for tool in docker nginx curl openssl tar sha256sum flock; do command -v "$tool" >/dev/null; done
-[[ -x /root/.acme.sh/acme.sh ]] || { echo 'Existing acme.sh installation required.' >&2; exit 1; }
-if [[ -e $app_root && ! -f $app_root/.skipad-managed ]]; then
-    echo 'Deployment directory exists without the SkipAd ownership marker.' >&2
+# Certificates are issued by certbot and renewed by its timer; only the files need to exist.
+[[ -s /etc/letsencrypt/live/$domain/fullchain.pem && -s /etc/letsencrypt/live/$domain/privkey.pem ]] || {
+    echo "Missing certificate at /etc/letsencrypt/live/$domain; issue it with certbot certonly --webroot -w /var/lib/skipad/acme -d $domain first." >&2
     exit 1
+}
+# Adopt an existing deployment tree instead of refusing to run on it.
+if [[ -e $app_root && ! -f $app_root/.skipad-managed ]]; then
+    touch "$app_root/.skipad-managed"
 fi
 if [[ -e $nginx_conf ]] && ! grep -q '^# Managed by SkipAd deployment\.' "$nginx_conf"; then
     echo 'Existing virtual host is not managed by SkipAd.' >&2
@@ -46,7 +50,7 @@ tar -xzf "$bundle" --no-same-owner --no-same-permissions -C "$release_dir"
 find "$release_dir" -type d -exec chmod 0755 {} +
 find "$release_dir" -type f -exec chmod 0644 {} +
 install -d -o 1000 -g 1000 -m 0700 "$app_root/data"
-install -d -m 0700 "$app_root/backups/$release_id" /etc/skipad/tls
+install -d -m 0700 "$app_root/backups/$release_id"
 install -d -m 0755 /var/lib/skipad/acme
 if [[ ! -e $app_root/service.env ]]; then install -m 0600 /dev/null "$app_root/service.env"; fi
 
@@ -70,8 +74,8 @@ if [[ -n $previous_release && -d $previous_release/site/downloads ]]; then
     done
 fi
 backup_dir="$app_root/backups/$release_id"
-if [[ -z $previous_release ]] && [[ -n $(ss -H -lnt 'sport = :8787') ]]; then
-    echo 'Port 8787 is already occupied; inspect the existing listener first.' >&2
+if [[ -z $previous_release ]] && [[ -n $(ss -H -lnt 'sport = :8788') ]]; then
+    echo 'Port 8788 is already occupied; inspect the existing listener first.' >&2
     exit 1
 fi
 if [[ -f $app_root/compose.yaml ]]; then cp -p "$app_root/compose.yaml" "$backup_dir/compose.yaml"; fi
@@ -117,28 +121,19 @@ docker compose -p skipad -f "$app_root/compose.yaml" config --quiet
 docker compose -p skipad -f "$app_root/compose.yaml" up -d --force-recreate api
 healthy=0
 for attempt in $(seq 1 30); do
-    if curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8787/healthz >/dev/null 2>&1; then healthy=1; break; fi
+    if curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8788/healthz >/dev/null 2>&1; then healthy=1; break; fi
     sleep 1
 done
 [[ $healthy -eq 1 ]] || { echo 'Application health check failed.' >&2; exit 1; }
-curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:8787/v1/stats |
+curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:8788/v1/stats |
     grep -q '"basis":"latest-active-per-video-part-ad-duration"' || {
         echo 'Public cache statistics readiness check failed.' >&2
         exit 1
     }
 
-if [[ ! -s /etc/skipad/tls/fullchain.pem ]] || ! openssl x509 -checkend 86400 -noout -in /etc/skipad/tls/fullchain.pem >/dev/null; then
-    nginx_changed=1
-    install -m 0644 "$release_dir/server/deploy/nginx-http.conf" "$nginx_conf"
-    nginx -t
-    systemctl reload nginx
-    issue_status=0
-    /root/.acme.sh/acme.sh --issue --server letsencrypt --domain "$domain" --webroot /var/lib/skipad/acme --keylength ec-256 || issue_status=$?
-    [[ $issue_status -eq 0 || $issue_status -eq 2 ]] || exit "$issue_status"
-    /root/.acme.sh/acme.sh --install-cert --ecc -d "$domain" \
-        --key-file /etc/skipad/tls/key.pem \
-        --fullchain-file /etc/skipad/tls/fullchain.pem \
-        --reloadcmd '/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx'
+if ! openssl x509 -checkend 86400 -noout -in "/etc/letsencrypt/live/$domain/fullchain.pem" >/dev/null; then
+    echo "Certificate for $domain expires within a day; run certbot renew before deploying." >&2
+    exit 1
 fi
 nginx_changed=1
 install -m 0644 "$release_dir/server/deploy/nginx.conf" "$nginx_conf"

@@ -823,7 +823,7 @@ test("daily counts are informational and expire after seven UTC dates", () => {
 test("server defaults isolate credentials and explicitly configure proxy trust", () => {
   const config = readConfig({});
   assert.equal(config.host, "127.0.0.1");
-  assert.equal(config.port, 8787);
+  assert.equal(config.port, 8788);
   assert.equal(config.token, "");
   assert.deepEqual(config.trustedProxies, []);
   assert.throws(() => readConfig({ SKIPAD_PORT: "123junk" }));

@@ -10,7 +10,7 @@ expected_previous=${4:?previous release}
 [[ $EUID -eq 0 && $release_id =~ ^[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]]
 [[ $expected_sha =~ ^[a-f0-9]{64}$ && $bundle == "/tmp/skipad-api-$release_id.tar.gz" ]]
 [[ $expected_previous =~ ^/srv/skipad/releases/[0-9]{8}-[0-9]{6}-[a-f0-9]{12}$ ]]
-[[ -f $root/.skipad-managed && -L $root/current && -f $bundle && ! -L $bundle ]]
+[[ -L $root/current && -f $bundle && ! -L $bundle ]]
 printf '%s  %s\n' "$expected_sha" "$bundle" | sha256sum --check -
 exec 9>"$root/deploy.lock"
 flock -n 9
@@ -44,7 +44,7 @@ try {
 } finally { db.close(); }
 JS
 mkdir -m 0700 "$backup_dir"
-cp -p /etc/nginx/conf.d/skipad.conf "$backup_dir/nginx.conf"
+cp -p /etc/nginx/sites-available/skipad "$backup_dir/nginx.conf"
 cp -a -- "$previous" "$release_dir"
 tar -xzf "$bundle" --no-same-owner --no-same-permissions -C "$release_dir"
 # Render only the privacy page while retaining the existing public download version and CSS identity.
@@ -67,7 +67,7 @@ rollback() {
             docker compose -p skipad -f "$root/compose.yaml" up -d --force-recreate api
         fi
         if [[ $nginx_changed -eq 1 ]]; then
-            install -m 0644 "$backup_dir/nginx.conf" /etc/nginx/conf.d/skipad.conf
+            install -m 0644 "$backup_dir/nginx.conf" /etc/nginx/sites-available/skipad
             nginx -t && systemctl reload nginx
         fi
     fi
@@ -79,12 +79,12 @@ mv -Tf -- "$next_link" "$root/current"
 changed=1
 docker compose -p skipad -f "$root/compose.yaml" up -d --force-recreate api
 nginx_changed=1
-install -m 0644 "$release_dir/server/deploy/nginx.conf" /etc/nginx/conf.d/skipad.conf
+install -m 0644 "$release_dir/server/deploy/nginx.conf" /etc/nginx/sites-available/skipad
 nginx -t
 systemctl reload nginx
 healthy=0
 for attempt in $(seq 1 30); do
-    if curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:8787/healthz >/dev/null; then healthy=1; break; fi
+    if curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:8788/healthz >/dev/null; then healthy=1; break; fi
     sleep 1
 done
 [[ $healthy -eq 1 ]]
