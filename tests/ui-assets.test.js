@@ -27,6 +27,17 @@ test("manifest, package metadata and settings UI share the release version", asy
   assert.equal(manifest.version_name, `${BUILD_VERSION} beta`);
 });
 
+test("player content script runs on standard video, playlist and concrete bangumi routes", async () => {
+  const manifest = JSON.parse(
+    await readFile(new URL("../extension/manifest.json", import.meta.url), "utf8"),
+  );
+  assert.deepEqual(manifest.content_scripts[0].matches, [
+    "https://www.bilibili.com/video/*",
+    "https://www.bilibili.com/list/*",
+    "https://www.bilibili.com/bangumi/play/*",
+  ]);
+});
+
 test("the beta release states the study-only scope on every surface a user sees", async () => {
   const read = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
   const manifest = JSON.parse(await read("extension/manifest.json"));

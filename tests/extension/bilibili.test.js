@@ -73,6 +73,93 @@ function languageFixture({ player = [], alternate = [], subtitle = () => json({ 
   };
 }
 
+test("list and bangumi routes resolve the actual page by cid instead of guessing", async () => {
+  const calls = [];
+  const client = new BilibiliClient(async (url) => {
+    const target = new URL(url);
+    calls.push(target);
+    if (target.pathname === "/x/web-interface/view") {
+      return json({
+        code: 0,
+        data: {
+          bvid: ref.bvid,
+          aid: 1,
+          title: video.title,
+          pages: [
+            { cid: 101, duration: 20, part: "P1" },
+            { cid: 202, duration: 30, part: "P2" },
+            { cid: 303, duration: 40, part: "P3" },
+          ],
+        },
+      });
+    }
+    if (target.pathname === "/pgc/view/web/season") {
+      return json({
+        code: 0,
+        result: {
+          episodes: [{ id: 987654, bvid: ref.bvid, cid: 303 }],
+        },
+      });
+    }
+    throw new Error(`Unexpected request: ${target.pathname}`);
+  });
+
+  const list = await client.resolvePageRoute({
+    kind: "list",
+    route: `list:${ref.bvid}:202`,
+    bvid: ref.bvid,
+    oid: 202,
+  });
+  assert.deepEqual(list, { bvid: ref.bvid, page: 2, route: `list:${ref.bvid}:202` });
+
+  const episode = await client.resolvePageRoute({
+    kind: "bangumi",
+    route: "bangumi:ep987654",
+    episodeId: 987654,
+  });
+  assert.deepEqual(episode, { bvid: ref.bvid, page: 3, route: "bangumi:ep987654" });
+  assert.deepEqual(
+    calls.map((target) => [
+      target.pathname,
+      target.searchParams.get("bvid"),
+      target.searchParams.get("ep_id"),
+    ]),
+    [
+      ["/x/web-interface/view", ref.bvid, null],
+      ["/pgc/view/web/season", null, "987654"],
+      ["/x/web-interface/view", ref.bvid, null],
+    ],
+  );
+});
+test("list and bangumi routes reject metadata that cannot prove the current cid", async () => {
+  const client = new BilibiliClient(async (url) => {
+    const target = new URL(url);
+    if (target.pathname === "/x/web-interface/view") {
+      return json({
+        code: 0,
+        data: { bvid: ref.bvid, aid: 1, pages: [{ cid: 101, duration: 20, part: "P1" }] },
+      });
+    }
+    if (target.pathname === "/pgc/view/web/season") {
+      return json({ code: 0, result: { episodes: [{ id: 987654, bvid: ref.bvid, cid: 999 }] } });
+    }
+    throw new Error(`Unexpected request: ${target.pathname}`);
+  });
+  await assert.rejects(
+    client.resolvePageRoute({
+      kind: "list",
+      route: "list:BV1pFUDBKE8X:202",
+      bvid: ref.bvid,
+      oid: 202,
+    }),
+    { code: "VIDEO" },
+  );
+  await assert.rejects(
+    client.resolvePageRoute({ kind: "bangumi", route: "bangumi:ep987654", episodeId: 987654 }),
+    { code: "VIDEO" },
+  );
+});
+
 test("subtitle priority is Chinese, English, then other languages with human tracks first", async (t) => {
   const cases = [
     { name: "human Chinese", player: ["en", "ai-zh", "zh-CN"], expected: "zh-cn" },

@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, MODEL, PROMPT_VERSION, BUILD_VERSION } from "./constants.js";
-import { assert, identity, fromUrl } from "./core.js";
+import { assert, identity, fromUrl, pageRouteFromUrl } from "./core.js";
 
 export function publicSettings(settings) {
   return {
@@ -24,10 +24,29 @@ export function verifyPageSource(sender, runtimeId) {
     sender.id === runtimeId &&
       sender.frameId === 0 &&
       Number.isInteger(sender.tab?.id) &&
-      fromUrl(sender.url),
+      pageRouteFromUrl(sender.url),
     "SENDER",
     "页面请求来源异常。",
   );
+}
+export function verifyPageRoute(sender, input, runtimeId, currentUrl = sender.url) {
+  verifyPageSource(sender, runtimeId);
+  const actual = pageRouteFromUrl(currentUrl);
+  const legacyVideo =
+    actual?.kind === "video" &&
+    input?.kind === undefined &&
+    input?.route === undefined &&
+    input?.bvid === actual.bvid &&
+    (input.page ?? 1) === actual.page;
+  assert(
+    actual &&
+      (legacyVideo ||
+        (input?.kind === actual.kind &&
+          Object.entries(actual).every(([key, value]) => input[key] === value))),
+    "SENDER",
+    "视频页面已经切换，请等待新页面就绪。",
+  );
+  return actual;
 }
 export function verifyPage(sender, input, runtimeId, currentUrl = sender.url) {
   verifyPageSource(sender, runtimeId);

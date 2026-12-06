@@ -5,6 +5,7 @@ import {
   hash,
   normalize,
   fromUrl,
+  pageRouteFromUrl,
   identity,
   validateLabels,
   parseOutput,
@@ -18,7 +19,12 @@ import {
   compactRecord,
   expandRecord,
 } from "../../extension/lib/core.js";
-import { publicSettings, trustedUI, verifyPage } from "../../extension/lib/messaging.js";
+import {
+  publicSettings,
+  trustedUI,
+  verifyPage,
+  verifyPageRoute,
+} from "../../extension/lib/messaging.js";
 import { context, labels, body, video, ref, defaults, usage } from "./fixtures.js";
 import {
   DEFAULT_SETTINGS,
@@ -137,6 +143,26 @@ test("URL identity pins host and exact BV/P", () => {
   }
   assert.throws(() => identity({ ...ref, page: 0 }));
 });
+test("supported Bilibili routes identify list and episode navigation without guessing pages", () => {
+  assert.deepEqual(
+    pageRouteFromUrl(`https://www.bilibili.com/list/watchlater?bvid=${ref.bvid}&oid=202`),
+    { kind: "list", route: `list:${ref.bvid}:202`, bvid: ref.bvid, oid: 202 },
+  );
+  assert.deepEqual(pageRouteFromUrl("https://www.bilibili.com/bangumi/play/ep123456"), {
+    kind: "bangumi",
+    route: "bangumi:ep123456",
+    episodeId: 123456,
+  });
+  for (const value of [
+    "https://www.bilibili.com/list/watchlater?bvid=invalid&oid=202",
+    `https://www.bilibili.com/list/watchlater?bvid=${ref.bvid}&oid=0`,
+    "https://www.bilibili.com/bangumi/play/ss123456",
+    "https://evil.test/bangumi/play/ep123456",
+    "http://www.bilibili.com/bangumi/play/ep123456",
+  ]) {
+    assert.equal(pageRouteFromUrl(value), null);
+  }
+});
 test("labels bind to context and derive exact subtitle boundaries", async () => {
   const ctx = await context();
   const value = labels(ctx);
@@ -249,6 +275,26 @@ test("sender validation separates extension UI from top-frame matching video pag
     assert.throws(() => verifyPage(bad, ref, runtime.id));
   }
   assert.throws(() => verifyPage(sender, { ...ref, page: 2 }, runtime.id));
+  const listUrl = `https://www.bilibili.com/list/watchlater?bvid=${ref.bvid}&oid=202`;
+  const listRoute = pageRouteFromUrl(listUrl);
+  assert.deepEqual(verifyPageRoute(sender, listRoute, runtime.id, listUrl), listRoute);
+  assert.throws(
+    () => verifyPageRoute(sender, { ...listRoute, bvid: "BV1WhE1zeEWH" }, runtime.id, listUrl),
+    { code: "SENDER" },
+  );
+  assert.throws(
+    () => verifyPageRoute(sender, { ...listRoute, route: "list:other:202" }, runtime.id, listUrl),
+    { code: "SENDER" },
+  );
+  assert.deepEqual(
+    verifyPageRoute(
+      sender,
+      pageRouteFromUrl("https://www.bilibili.com/bangumi/play/ep123456"),
+      runtime.id,
+      "https://www.bilibili.com/bangumi/play/ep123456",
+    ),
+    { kind: "bangumi", route: "bangumi:ep123456", episodeId: 123456 },
+  );
   assert.equal(trustedUI(sender, runtime), false);
   assert.equal(
     trustedUI({ id: runtime.id, url: runtime.getURL("options.html#cache") }, runtime),

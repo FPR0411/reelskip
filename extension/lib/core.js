@@ -43,6 +43,37 @@ export function fromUrl(value) {
     return null;
   }
 }
+export function pageRouteFromUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.hostname !== "www.bilibili.com") {
+      return null;
+    }
+    const video = fromUrl(value);
+    if (video) {
+      return { kind: "video", route: `${video.bvid}:p${video.page}`, ...video };
+    }
+    if (/^\/list\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) {
+      const bvid = url.searchParams.get("bvid");
+      const oid = Number(url.searchParams.get("oid"));
+      if (!/^BV[0-9A-Za-z]{10}$/.test(bvid || "") || !isId(oid)) {
+        return null;
+      }
+      return { kind: "list", route: `list:${bvid}:${oid}`, bvid, oid };
+    }
+    const episode = url.pathname.match(/^\/bangumi\/play\/ep([1-9]\d*)\/?$/);
+    if (episode) {
+      const episodeId = Number(episode[1]);
+      if (!isId(episodeId)) {
+        return null;
+      }
+      return { kind: "bangumi", route: `bangumi:ep${episodeId}`, episodeId };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 export function canonical(value) {
   if (Array.isArray(value)) {
     return `[${value.map(canonical).join(",")}]`;

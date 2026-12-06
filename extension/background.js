@@ -4,6 +4,7 @@ import {
   apiOriginPattern,
   assert,
   fromUrl,
+  pageRouteFromUrl,
   safeError,
   validateSettings,
   publicRecord,
@@ -15,11 +16,12 @@ import { LocalDB } from "./lib/db.js";
 import { DeepSeekClient, SharedClient, isLoopbackBase } from "./lib/providers.js";
 import { AnalysisService } from "./lib/service.js";
 import { OffscreenAsr } from "./lib/offscreen-asr.js";
-import { publicSettings, trustedUI, verifyPage, verifyPageSource } from "./lib/messaging.js";
+import { publicSettings, trustedUI, verifyPageRoute, verifyPageSource } from "./lib/messaging.js";
 
 const db = new LocalDB();
 let asr;
 const subscribers = new Map();
+const routeCache = new Map();
 let settingsWrite = Promise.resolve();
 function serializeSettings(task) {
   const pending = settingsWrite.then(task);
@@ -91,9 +93,10 @@ async function fullSettings() {
     sharedToken: data.sharedTokenOrigin === settings.sharedBaseUrl ? data.sharedToken || "" : "",
   };
 }
+const bili = new BilibiliClient();
 const service = new AnalysisService({
   db,
-  bili: new BilibiliClient(),
+  bili,
   model: new DeepSeekClient(),
   asr: {
     transcribe(...args) {
@@ -111,29 +114,54 @@ const service = new AnalysisService({
     }
   },
 });
+async function resolvePageRoute(tabId, url, route) {
+  if (route.kind === "video") {
+    return { bvid: route.bvid, page: route.page, route: route.route };
+  }
+  const cached = routeCache.get(tabId);
+  if (cached?.url === url && Date.now() - cached.resolvedAt < 60000) {
+    return { ...cached.identity };
+  }
+  const resolved = await bili.resolvePageRoute(route);
+  const current = await chrome.tabs.get(tabId);
+  const actual = pageRouteFromUrl(current.url || "");
+  assert(
+    actual?.kind === route.kind && actual.route === route.route,
+    "SENDER",
+    "视频页面已经切换，请等待新页面就绪。",
+  );
+  const identity = { ...resolved, route: route.route };
+  routeCache.set(tabId, { url, identity, resolvedAt: Date.now() });
+  return identity;
+}
 async function pageIdentity(sender, input) {
   verifyPageSource(sender, chrome.runtime.id);
-  // A content script survives SPA navigation; sender.url can retain its original
-  // document URL. Chrome's current tab URL is the authority for the requested BV/P.
   const current = await chrome.tabs.get(sender.tab.id);
-  const requested = verifyPage(sender, input, chrome.runtime.id, current.url);
-  const route = service.route(requested);
+  const route = verifyPageRoute(sender, input, chrome.runtime.id, current.url);
+  const requested = await resolvePageRoute(sender.tab.id, current.url, route);
+  const routeKey = service.route(requested);
   for (const [key, tabs] of subscribers) {
     tabs.delete(sender.tab.id);
     if (!tabs.size) {
       subscribers.delete(key);
     }
   }
-  if (!subscribers.has(route)) {
-    subscribers.set(route, new Set());
+  if (!subscribers.has(routeKey)) {
+    subscribers.set(routeKey, new Set());
   }
-  subscribers.get(route).add(sender.tab.id);
+  subscribers.get(routeKey).add(sender.tab.id);
   return requested;
 }
 async function broadcastSettings() {
   const settings = publicSettings(await fullSettings());
-  for (const tab of await chrome.tabs.query({ url: "https://www.bilibili.com/video/*" })) {
-    chrome.tabs.sendMessage(tab.id, { type: "REELSKIP_SETTINGS", settings }).catch(() => {});
+  for (const pattern of [
+    "https://www.bilibili.com/video/*",
+    "https://www.bilibili.com/list/*",
+    "https://www.bilibili.com/bangumi/play/*",
+  ]) {
+    for (const tab of await chrome.tabs.query({ url: pattern })) {
+      chrome.tabs.sendMessage(tab.id, { type: "REELSKIP_SETTINGS", settings }).catch(() => {});
+    }
   }
 }
 async function handle(message, sender) {
@@ -146,7 +174,8 @@ async function handle(message, sender) {
   }
   if (message.type === "OPEN_OPTIONS") {
     assert(
-      ui || (sender.id === chrome.runtime.id && sender.frameId === 0 && fromUrl(sender.url)),
+      ui ||
+        (sender.id === chrome.runtime.id && sender.frameId === 0 && pageRouteFromUrl(sender.url)),
       "SENDER",
       "请求来源异常。",
     );
@@ -241,9 +270,11 @@ async function handle(message, sender) {
   if (message.type === "GET_ACTIVE") {
     assert(ui, "SENDER", "请求来源异常。");
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const route = pageRouteFromUrl(tab?.url || "");
+    const video = route ? await resolvePageRoute(tab.id, tab.url, route) : fromUrl(tab?.url || "");
     return {
       tabId: tab?.id,
-      video: fromUrl(tab?.url || ""),
+      video,
       settings: publicSettings(await fullSettings()),
       stats: await db.stats(),
     };
@@ -378,6 +409,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
+  routeCache.delete(tabId);
   for (const set of subscribers.values()) {
     set.delete(tabId);
   }

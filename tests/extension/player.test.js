@@ -34,6 +34,7 @@ function fixture({
   settings: initialSettings = {},
   subtitleSource = "bilibili:ai-zh",
   handler,
+  url = `https://www.bilibili.com/video/${ref.bvid}/`,
 } = {}) {
   const elements = [];
   const requests = [];
@@ -124,7 +125,7 @@ function fixture({
     createElement: (tag) => new Element(tag),
     querySelectorAll: () => [video],
   });
-  const location = { href: `https://www.bilibili.com/video/${ref.bvid}/` };
+  const location = { href: url };
   const chrome = {
     runtime: {
       id: "extension",
@@ -279,6 +280,57 @@ async function ready(options) {
   f.tick();
   return f;
 }
+
+test("player route parser tracks list oid and concrete bangumi episode navigation", () => {
+  const player = fixture().sandbox.ReelSkipPlayer;
+  const list = player.parse(`https://www.bilibili.com/list/watchlater?bvid=${ref.bvid}&oid=202`);
+  assert.equal(list.kind, "list");
+  assert.equal(list.bvid, ref.bvid);
+  assert.equal(list.oid, 202);
+  assert.equal(list.route, `list:${ref.bvid}:202`);
+  const episode = player.parse("https://www.bilibili.com/bangumi/play/ep987654");
+  assert.equal(episode.kind, "bangumi");
+  assert.equal(episode.episodeId, 987654);
+  assert.equal(episode.route, "bangumi:ep987654");
+  assert.equal(player.parse("https://www.bilibili.com/bangumi/play/ss123"), null);
+});
+
+test("resolved bangumi playback keeps its route token and adopts the verified BV/page", async () => {
+  const episodeUrl = "https://www.bilibili.com/bangumi/play/ep987654";
+  const record = sample();
+  const resolvedVideo = {
+    ...ref,
+    cid: 34253507696,
+    duration: 100,
+    title: "测试视频",
+    part: "P1",
+  };
+  const f = fixture({
+    record,
+    url: episodeUrl,
+    handler: async (message) => {
+      if (message.type === "GET_PAGE_STATE") {
+        return {
+          ok: true,
+          data: {
+            video: resolvedVideo,
+            record,
+            cueCount: 4,
+            subtitleSource: "bilibili:ai-zh",
+          },
+        };
+      }
+    },
+  });
+  await flush();
+  const current = f.snapshot().video;
+  assert.equal(current.kind, "bangumi");
+  assert.equal(current.route, "bangumi:ep987654");
+  assert.equal(current.episodeId, 987654);
+  assert.equal(current.bvid, ref.bvid);
+  assert.equal(current.page, 1);
+  assert.equal(f.sandbox.ReelSkipPlayer.parse(episodeUrl).route, current.route);
+});
 
 test("settings readiness waits for a settings payload and survives video route changes", async () => {
   const pending = deferred();

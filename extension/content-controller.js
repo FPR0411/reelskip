@@ -203,6 +203,15 @@ globalThis.ReelSkipContent = function startContent(transport) {
     if (epoch !== generation) {
       return;
     }
+    const navigation = P.parse(location.href);
+    if (result.video && navigation?.route === ref?.route) {
+      ref = {
+        ...navigation,
+        ...result.video,
+        kind: navigation.kind,
+        route: navigation.route,
+      };
+    }
     const changed =
       state.record?.key !== result.record?.key ||
       state.record?.createdAt !== result.record?.createdAt;

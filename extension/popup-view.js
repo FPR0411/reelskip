@@ -356,7 +356,10 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     const busy = sending || current?.busy;
     const available = Boolean(current?.video);
     $("video-title").textContent =
-      record?.video.title || current?.videoTitle || active?.video?.bvid || "请打开 B站标准视频页";
+      record?.video.title ||
+      current?.videoTitle ||
+      active?.video?.bvid ||
+      "请打开 B站视频、播放列表或番剧集数页";
     $("source").textContent = record
       ? P.sourceLabel(record.source, record.model)
       : current?.analyzing
@@ -368,7 +371,9 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
       problem ||
       (!current?.busy && current?.warning) ||
       current?.message ||
-      (active?.video ? "正在连接视频页…" : "打开 B站视频后，点击工具栏的 ReelSkip 图标即可操作。");
+      (active?.video
+        ? "正在连接视频页…"
+        : "打开 B站视频、播放列表或番剧集数页后，点击工具栏的 ReelSkip 图标即可操作。");
     $("status").classList.toggle("error", Boolean(problem) || current?.stage === "error");
     for (const name of actionNames) {
       $(name).disabled = !available || busy;

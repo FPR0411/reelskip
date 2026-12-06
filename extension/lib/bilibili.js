@@ -179,6 +179,7 @@ export class BilibiliClient {
             "/x/web-interface/view": "视频元数据接口",
             "/x/player/wbi/v2": "播放器字幕接口",
             "/x/v2/subtitle/web/view": "Protobuf 字幕接口",
+            "/pgc/view/web/season": "番剧元数据接口",
           }[target.pathname] || "B站接口"
         : "B站字幕 CDN";
     try {
@@ -234,6 +235,52 @@ export class BilibiliClient {
       duration: part.duration,
     };
     return { meta, video };
+  }
+  async resolvePageRoute(route) {
+    if (route?.kind === "video") {
+      return { ...identity(route), route: route.route };
+    }
+    if (route?.kind === "list") {
+      assert(
+        /^BV[0-9A-Za-z]{10}$/.test(route.bvid || "") &&
+          Number.isSafeInteger(route.oid) &&
+          route.oid > 0 &&
+          route.route === `list:${route.bvid}:${route.oid}`,
+        "VIDEO",
+        "播放列表身份异常。",
+      );
+      const { meta } = await this.metadata({ bvid: route.bvid, page: 1 });
+      const index = meta.pages?.findIndex((part) => part.cid === route.oid) ?? -1;
+      assert(index >= 0, "VIDEO", "播放列表中的当前分 P 无法与视频元数据匹配。请刷新页面。");
+      return { bvid: route.bvid, page: index + 1, route: route.route };
+    }
+    if (route?.kind === "bangumi") {
+      assert(
+        Number.isSafeInteger(route.episodeId) &&
+          route.episodeId > 0 &&
+          route.route === `bangumi:ep${route.episodeId}`,
+        "VIDEO",
+        "番剧集数身份异常。",
+      );
+      const response = await this.request(
+        `${API}/pgc/view/web/season?${new URLSearchParams({ ep_id: String(route.episodeId) })}`,
+      );
+      const episode = response.result?.episodes?.find((item) => item.id === route.episodeId);
+      assert(
+        response.code === 0 &&
+          episode &&
+          /^BV[0-9A-Za-z]{10}$/.test(episode.bvid || "") &&
+          Number.isSafeInteger(episode.cid) &&
+          episode.cid > 0,
+        "VIDEO",
+        "番剧集数元数据异常，请刷新页面后重试。",
+      );
+      const { meta } = await this.metadata({ bvid: episode.bvid, page: 1 });
+      const index = meta.pages?.findIndex((part) => part.cid === episode.cid) ?? -1;
+      assert(index >= 0, "VIDEO", "番剧集数无法与视频分 P 匹配。请刷新页面。");
+      return { bvid: episode.bvid, page: index + 1, route: route.route };
+    }
+    throw new AppError("VIDEO", "当前 B站页面暂不支持。请打开视频、列表或具体番剧集数页面。");
   }
   async load(input, progress = () => {}, prepared = null) {
     progress("video", "正在核对视频身份…");

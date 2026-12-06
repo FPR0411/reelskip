@@ -70,6 +70,12 @@ async function setup({ video = ref, handler } = {}) {
   };
 }
 
+test("empty popup explains the supported Bilibili playback page types", async () => {
+  const f = await setup({ video: null });
+  assert.match(f.get("video-title").textContent, /视频、播放列表或番剧集数页/);
+  assert.match(f.get("status").textContent, /视频、播放列表或番剧集数页/);
+});
+
 test("native popup renders markers, language, metrics and all playback/cache actions", async () => {
   const f = await setup();
   assert.equal(f.get("source").textContent, "线上缓存");

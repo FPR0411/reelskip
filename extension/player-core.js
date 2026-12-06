@@ -4,16 +4,31 @@
     parse(value) {
       try {
         const url = new URL(value);
-        const match = url.pathname.match(/^\/video\/(BV[0-9A-Za-z]{10})\/?$/);
-        const page = Number(url.searchParams.get("p") || 1);
-        return url.protocol === "https:" &&
-          url.hostname === "www.bilibili.com" &&
-          match &&
-          Number.isSafeInteger(page) &&
-          page > 0 &&
-          page <= 1000
-          ? { bvid: match[1], page, route: `${match[1]}:p${page}` }
-          : null;
+        const video = url.pathname.match(/^\/video\/(BV[0-9A-Za-z]{10})\/?$/);
+        if (url.protocol !== "https:" || url.hostname !== "www.bilibili.com") {
+          return null;
+        }
+        if (video) {
+          const page = Number(url.searchParams.get("p") || 1);
+          return Number.isSafeInteger(page) && page > 0 && page <= 1000
+            ? { kind: "video", bvid: video[1], page, route: `${video[1]}:p${page}` }
+            : null;
+        }
+        if (/^\/list\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) {
+          const bvid = url.searchParams.get("bvid");
+          const oid = Number(url.searchParams.get("oid"));
+          return /^BV[0-9A-Za-z]{10}$/.test(bvid || "") && Number.isSafeInteger(oid) && oid > 0
+            ? { kind: "list", bvid, oid, route: `list:${bvid}:${oid}` }
+            : null;
+        }
+        const episode = url.pathname.match(/^\/bangumi\/play\/ep([1-9]\d*)\/?$/);
+        if (episode) {
+          const episodeId = Number(episode[1]);
+          return Number.isSafeInteger(episodeId) && episodeId > 0
+            ? { kind: "bangumi", episodeId, route: `bangumi:ep${episodeId}` }
+            : null;
+        }
+        return null;
       } catch {
         return null;
       }
