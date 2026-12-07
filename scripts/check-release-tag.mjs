@@ -4,7 +4,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 export function checkReleaseTag(tag, root = fileURLToPath(new URL("../", import.meta.url))) {
-  assert.match(tag || "", /^v\d+\.\d+\.\d+$/, "Release tag must be vMAJOR.MINOR.PATCH");
+  assert.match(
+    tag || "",
+    /^v\d+\.\d+\.\d+(?:\.\d+)?$/,
+    "Release tag must match the numeric extension version",
+  );
   const readJson = (file) => JSON.parse(readFileSync(path.join(root, file), "utf8"));
   const manifest = readJson("extension/manifest.json");
   const pkg = readJson("package.json");
