@@ -34,6 +34,7 @@ function fixture({
   settings: initialSettings = {},
   subtitleSource = "bilibili:ai-zh",
   handler,
+  anchors: initialAnchors = [],
   url = `https://www.bilibili.com/video/${ref.bvid}/`,
 } = {}) {
   const elements = [];
@@ -119,13 +120,15 @@ function fixture({
   });
   const body = new Element("body");
   const document = new Element("document");
+  const location = { href: url };
+  let anchors = initialAnchors;
   Object.assign(document, {
     body,
     visibilityState: "visible",
     createElement: (tag) => new Element(tag),
-    querySelectorAll: () => [video],
+    querySelectorAll: (selector) =>
+      selector === "video" ? [video] : selector === 'a[href*="/video/BV"]' ? anchors : [],
   });
-  const location = { href: url };
   const chrome = {
     runtime: {
       id: "extension",
@@ -245,6 +248,9 @@ function fixture({
     control,
     snapshot,
     markerCalls,
+    setAnchors: (value) => {
+      anchors = value;
+    },
     host: elements.find((e) => e.id === "reelskip-extension-root"),
     button: commandButton,
     tick: (advance = 1000) => {
@@ -280,6 +286,45 @@ async function ready(options) {
   f.tick();
   return f;
 }
+
+test("playlist cache prefetch waits for cards, batches at most ten, and ignores unchanged polls", async () => {
+  const url = `https://www.bilibili.com/list/watchlater?bvid=${ref.bvid}&oid=202`;
+  const f = await ready({ url });
+  assert.equal(f.requests.filter((message) => message.type === "PREFETCH_CACHE").length, 0);
+  f.setAnchors(
+    Array.from({ length: 12 }, (_, index) => ({
+      href: `https://www.bilibili.com/video/BV${String(index + 1).padStart(10, "0")}/`,
+    })),
+  );
+  f.tick();
+  await flush();
+  const first = f.requests.filter((message) => message.type === "PREFETCH_CACHE");
+  assert.equal(first.length, 1);
+  assert.equal(first[0].videos.length, 10);
+  f.tick();
+  await flush();
+  let batches = f.requests.filter((message) => message.type === "PREFETCH_CACHE");
+  assert.equal(batches.length, 2);
+  assert.equal(batches[1].videos.length, 2);
+  f.tick();
+  await flush();
+  assert.equal(f.requests.filter((message) => message.type === "PREFETCH_CACHE").length, 2);
+  f.setAnchors([
+    ...Array.from({ length: 12 }, (_, index) => ({
+      href: `https://www.bilibili.com/video/BV${String(index + 1).padStart(10, "0")}/`,
+    })),
+    { href: `https://www.bilibili.com/video/BV0000000020/` },
+    { href: `https://www.bilibili.com/video/BV0000000021/` },
+  ]);
+  f.tick();
+  await flush();
+  batches = f.requests.filter((message) => message.type === "PREFETCH_CACHE");
+  assert.equal(batches.length, 3);
+  assert.deepEqual(
+    Array.from(batches[2].videos, ({ bvid }) => bvid),
+    ["BV0000000020", "BV0000000021"],
+  );
+});
 
 test("player route parser tracks list oid and concrete bangumi episode navigation", () => {
   const player = fixture().sandbox.ReelSkipPlayer;

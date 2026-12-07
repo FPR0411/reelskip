@@ -211,6 +211,14 @@ export class CacheStore {
     };
   }
 
+  lookupByVideoBatch(videos) {
+    return videos.map(({ bvid, page }) => ({
+      bvid,
+      page,
+      result: this.lookupByVideo(bvid, page),
+    }));
+  }
+
   publicStats(now = Date.now()) {
     if (this.publicStatsCache && now < this.publicStatsCache.expiresAt) {
       return this.publicStatsCache.value;

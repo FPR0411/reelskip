@@ -290,6 +290,47 @@ export class SharedClient {
     );
     return payload;
   }
+  async lookupByVideoBatch(videos, settings) {
+    if (!settings.sharedRead) {
+      return null;
+    }
+    assert(
+      Array.isArray(videos) && videos.length > 0 && videos.length <= 10,
+      "SHARED_SCHEMA",
+      "批量视频数量异常。",
+    );
+    const response = await this.request(settings, "/v1/segments-by-video/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ videos }),
+    });
+    assert(
+      response?.schema_version === 1 &&
+        Array.isArray(response.results) &&
+        response.results.length === videos.length,
+      "SHARED_SCHEMA",
+      "批量共享结果格式异常。",
+    );
+    return response.results.map((entry, index) => {
+      const expected = videos[index];
+      assert(
+        entry?.bvid === expected.bvid &&
+          entry?.page === expected.page &&
+          (entry.result === null ||
+            (entry.result?.schema_version === 1 && entry.result.status === "published")),
+        "SHARED_SCHEMA",
+        "批量共享结果身份或状态不匹配。",
+      );
+      if (entry.result) {
+        assert(
+          entry.result.video?.bvid === expected.bvid && entry.result.video?.page === expected.page,
+          "SHARED_SCHEMA",
+          "批量共享视频身份不匹配。",
+        );
+      }
+      return { bvid: expected.bvid, page: expected.page, result: entry.result };
+    });
+  }
   async candidate(record) {
     const labelSegment = ({ start_id, end_id, brand, confidence, reason, evidence_ids }) => ({
       start_id,

@@ -163,6 +163,63 @@ test("shared cache opt-in and host permission are enforced before network", asyn
   );
   assert.equal(calls, 0);
 });
+test("batch by-video lookup uses one bounded request and binds each result to its key", async () => {
+  const settings = {
+    ...defaults,
+    sharedRead: true,
+    sharedBaseUrl: "https://cache.example.com",
+    sharedToken: "private-test-token",
+  };
+  const videos = [
+    { bvid: "BV1WhE1zeEWH", page: 1 },
+    { bvid: "BV1WhE1zeEWH", page: 2 },
+  ];
+  const requests = [];
+  const shared = new SharedClient(
+    async (url, options) => {
+      requests.push({ url, options });
+      return json({
+        schema_version: 1,
+        results: [
+          {
+            ...videos[0],
+            result: {
+              schema_version: 1,
+              status: "published",
+              video: { ...videos[0], cid: 10 },
+              segments: [{ start: 1, end: 2 }],
+              sections: [],
+            },
+          },
+          { ...videos[1], result: null },
+        ],
+      });
+    },
+    async () => true,
+  );
+  const result = await shared.lookupByVideoBatch(videos, settings);
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(requests[0].url).pathname, "/v1/segments-by-video/batch");
+  assert.equal(requests[0].options.method, "POST");
+  assert.equal(requests[0].options.credentials, "omit");
+  assert.equal(requests[0].options.headers.Authorization, "Bearer private-test-token");
+  assert.deepEqual(JSON.parse(requests[0].options.body), { videos });
+  assert.equal(result[0].result.video.page, 1);
+  assert.equal(result[1].result, null);
+
+  const invalid = new SharedClient(
+    async () =>
+      json({
+        schema_version: 1,
+        results: [
+          { ...videos[1], result: null },
+          { ...videos[1], result: null },
+        ],
+      }),
+    async () => true,
+  );
+  await assert.rejects(invalid.lookupByVideoBatch(videos, settings), { code: "SHARED_SCHEMA" });
+});
 test("shared lookup accepts only published, versioned, context-bound labels", async () => {
   const ctx = await context();
   const settings = {

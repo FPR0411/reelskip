@@ -604,6 +604,61 @@ test("shared hit becomes local cache and shared failure allows explicit local an
   assert.equal(failed.count.model, 1);
 });
 
+test("bounded batch prefetch stores shared hits for subsequent local fast-path reads", async (t) => {
+  const ctx = await context();
+  const db = database();
+  const videos = [
+    { bvid: ctx.video.bvid, page: ctx.video.page },
+    { bvid: "BV1WhE1zeEWH", page: 1 },
+  ];
+  let batchCalls = 0;
+  const shared = {
+    lookupByVideoBatch: async (requested) => {
+      batchCalls++;
+      assert.deepEqual(requested, videos);
+      return [
+        {
+          ...videos[0],
+          result: {
+            schema_version: 1,
+            status: "published",
+            video: ctx.video,
+            model: MODEL,
+            prompt_version: PROMPT_VERSION,
+            summary: "本地预取命中",
+            segments: [{ start: 10, end: 20, brand: "品牌", confidence: 0.95 }],
+            sections: [],
+          },
+        },
+        { ...videos[1], result: null },
+      ];
+    },
+  };
+  const service = new AnalysisService({
+    db,
+    bili: { load: async () => assert.fail("prefetch must not load subtitles") },
+    model: { analyze: async () => assert.fail("prefetch must not call the model") },
+    shared,
+    settings: async () => ({ ...defaults, sharedRead: true }),
+  });
+  t.after(async () => (await db.open()).close());
+
+  assert.deepEqual(await service.prefetchByVideo(videos), { requested: 2, cached: 1 });
+  assert.equal(batchCalls, 1);
+  assert.equal((await service.prepare(videos[0])).record.source, "local-cache");
+  assert.equal((await db.recordsByVideo(ctx.video.bvid, ctx.video.page)).length, 1);
+  assert.deepEqual(
+    await service.prefetchByVideo([
+      ...videos,
+      ...videos,
+      ...videos,
+      ...videos,
+      ...videos,
+      ...videos,
+    ]),
+    { requested: 0, cached: 0 },
+  );
+});
 test("BV-first fast path serves the shared by-video result then the local copy without reading subtitles", async (t) => {
   const ctx = await context();
   let lookups = 0;

@@ -58,6 +58,9 @@ globalThis.ReelSkipContent = function startContent(transport) {
   document.body.append(host);
   let uploading = false;
   let displayedMessage = "";
+  let prefetchedListRoute = "";
+  const prefetchedListVideos = new Set();
+  let lastListPrefetchAt = 0;
 
   async function send(payload) {
     try {
@@ -661,6 +664,49 @@ globalThis.ReelSkipContent = function startContent(transport) {
     video.removeEventListener("seeking", seeking);
     video.removeEventListener("seeked", seeked);
   }
+  function prefetchListCache() {
+    if (!ref || ref.kind !== "list") {
+      prefetchedListRoute = "";
+      prefetchedListVideos.clear();
+      lastListPrefetchAt = 0;
+      return;
+    }
+    if (prefetchedListRoute !== ref.route) {
+      prefetchedListRoute = ref.route;
+      prefetchedListVideos.clear();
+      lastListPrefetchAt = 0;
+    }
+    const videos = [];
+    const seen = new Set();
+    for (const anchor of document.querySelectorAll('a[href*="/video/BV"]')) {
+      let target;
+      try {
+        target = P.parse(new URL(anchor.href, location.href).href);
+      } catch {
+        continue;
+      }
+      if (target?.kind !== "video") {
+        continue;
+      }
+      const key = `${target.bvid}:p${target.page}`;
+      if (seen.has(key) || prefetchedListVideos.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      videos.push({ bvid: target.bvid, page: target.page });
+      if (videos.length >= 10) {
+        break;
+      }
+    }
+    if (videos.length === 0 || Date.now() - lastListPrefetchAt < 1000) {
+      return;
+    }
+    lastListPrefetchAt = Date.now();
+    for (const { bvid, page } of videos) {
+      prefetchedListVideos.add(`${bvid}:p${page}`);
+    }
+    void send({ type: "PREFETCH_CACHE", video: ref, videos }).catch(() => {});
+  }
   function tick() {
     const next = P.parse(location.href);
     const candidate =
@@ -701,6 +747,7 @@ globalThis.ReelSkipContent = function startContent(transport) {
       }
       if (ref) {
         refresh();
+        prefetchedListRoute = "";
       }
     }
     if (candidate !== video) {
@@ -723,6 +770,7 @@ globalThis.ReelSkipContent = function startContent(transport) {
       awaitMedia = false;
     }
     if (ref) {
+      prefetchListCache();
       render();
       maybeAuto();
     }

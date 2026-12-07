@@ -100,7 +100,7 @@ export class LocalDB {
   }
   connect() {
     return new Promise((resolve, reject) => {
-      const request = this.factory.open(this.name, 2);
+      const request = this.factory.open(this.name, 3);
       request.onupgradeneeded = (event) => {
         const db = request.result;
         if (event.oldVersion < 1) {
@@ -113,6 +113,11 @@ export class LocalDB {
         }
         if (event.oldVersion < 2) {
           db.createObjectStore("transcripts", { keyPath: "key" });
+        }
+        if (event.oldVersion < 3) {
+          request.transaction
+            .objectStore("records")
+            .createIndex("videoIdentity", ["video.bvid", "video.page"]);
         }
       };
       request.onsuccess = () => {
@@ -164,18 +169,12 @@ export class LocalDB {
       store === "records" ? rows.map(expandRecord) : rows,
     );
   }
-  // Every stored record for a BV part, matched on the compact `bp` handle only (no
-  // transcript fingerprint). Used by the BV-first fast path; results are expanded to
-  // the full in-memory shape. Legacy v1 rows lack `bp`, so fall back to scanning video.
+  // Every stored version keeps the video identity nested in `video`; this compound
+  // index serves both compact v2 records and legacy v1 rows without rewriting them.
   recordsByVideo(bvid, page) {
-    const bp = `${bvid}:p${page}`;
-    return this.execute("records", "readonly", (object) => object.getAll()).then((rows) =>
-      rows
-        .filter((row) =>
-          row.v === 2 ? row.bp === bp : row.video?.bvid === bvid && row.video?.page === page,
-        )
-        .map(expandRecord),
-    );
+    return this.execute("records", "readonly", (object) =>
+      object.index("videoIdentity").getAll([bvid, page]),
+    ).then((rows) => rows.map(expandRecord));
   }
   remove(store, key) {
     return this.execute(store, "readwrite", (object) => object.delete(key));

@@ -7,10 +7,12 @@ import {
   validateCandidate,
   validateQuery,
   validateVideoQuery,
+  validateVideoBatch,
   validateReport,
 } from "./validation.js";
 
 export const MAX_BODY_BYTES = 64 * 1024;
+export const MAX_VIDEO_BATCH_RESPONSE_BYTES = 1024 * 1024;
 
 function authorized(header, token) {
   if (!token) {
@@ -120,6 +122,7 @@ export function createCacheServer({
             "/v1/reports",
             "/v1/segments",
             "/v1/segments-by-video",
+            "/v1/segments-by-video/batch",
             "/v1/stats",
           ].includes(url.pathname) &&
           !badgeMetric
@@ -182,6 +185,18 @@ export function createCacheServer({
           const result = store.lookup(validateQuery(url.searchParams));
           if (!result) {
             throw new HttpError(404, "CACHE_MISS", "共享缓存尚无此标记。");
+          }
+          send(200, result);
+          return;
+        }
+        if (request.method === "POST" && url.pathname === "/v1/segments-by-video/batch") {
+          if (!authorized(request.headers.authorization, token)) {
+            throw new HttpError(401, "UNAUTHORIZED", "共享服务令牌验证失败。");
+          }
+          const videos = validateVideoBatch(await readJson(request, bodyTimeoutMs));
+          const result = { schema_version: 1, results: store.lookupByVideoBatch(videos) };
+          if (Buffer.byteLength(JSON.stringify(result)) > MAX_VIDEO_BATCH_RESPONSE_BYTES) {
+            throw new HttpError(413, "TOO_LARGE", "批量查询结果超过 1 MiB，请减少查询条目。");
           }
           send(200, result);
           return;

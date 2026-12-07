@@ -31,6 +31,7 @@ const CANDIDATE_KEYS = [
 ];
 const OUTLINE_KEYS = [...CANDIDATE_KEYS, "topic", "sections"];
 const SECTION_KEYS = ["start", "end", "title", "summary"];
+export const MAX_VIDEO_BATCH_SIZE = 10;
 // Section text is the only unbounded part of an outline payload, so it gets an
 // explicit budget that keeps a full record far below MAX_BODY_BYTES.
 const MAX_SECTIONS = 100;
@@ -138,6 +139,28 @@ export function validateVideoQuery(searchParams) {
   requireValue(/^BV[0-9A-Za-z]{10}$/.test(bvid || ""), "BV 号格式异常。");
   requireValue(/^[1-9]\d*$/.test(page || "") && Number(page) <= 1000, "分 P 异常。");
   return { bvid, page: Number(page) };
+}
+
+export function validateVideoBatch(body) {
+  exactKeys(body, ["videos"]);
+  requireValue(
+    Array.isArray(body.videos) &&
+      body.videos.length > 0 &&
+      body.videos.length <= MAX_VIDEO_BATCH_SIZE,
+    `批量视频数量应为 1–${MAX_VIDEO_BATCH_SIZE}。`,
+  );
+  const videos = body.videos.map((video) => {
+    exactKeys(video, ["bvid", "page"]);
+    requireValue(
+      typeof video.bvid === "string" && /^BV[0-9A-Za-z]{10}$/.test(video.bvid),
+      "BV 号格式异常。",
+    );
+    requireValue(positiveInteger(video.page, 1000), "分 P 异常。");
+    return { bvid: video.bvid, page: video.page };
+  });
+  const keys = new Set(videos.map((video) => `${video.bvid}:p${video.page}`));
+  requireValue(keys.size === videos.length, "批量视频不应包含重复项。");
+  return videos;
 }
 
 export function validateReport(body, idempotencyKey) {

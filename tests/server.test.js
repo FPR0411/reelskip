@@ -320,6 +320,50 @@ test("the BV-only fast path answers from an index and is cacheable on hits and m
   assert.match(plan.map((row) => row.detail).join(" "), /USING INDEX records_video/);
 });
 
+test("batch BV lookup returns bounded hits and misses in request order", async (t) => {
+  const app = await fixture(t);
+  const item = await candidate();
+  assert.equal((await app.post(item.payload)).status, 201);
+  const videos = [
+    { bvid: item.ctx.video.bvid, page: item.ctx.video.page },
+    { bvid: "BV1WhE1zeEWH", page: 1 },
+  ];
+  const response = await fetch(`${app.origin}/v1/segments-by-video/batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ videos }),
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.schema_version, 1);
+  assert.equal(result.results.length, 2);
+  assert.deepEqual(
+    result.results.map(({ bvid, page, result: value }) => ({
+      bvid,
+      page,
+      hit: Boolean(value),
+    })),
+    [
+      { ...videos[0], hit: true },
+      { ...videos[1], hit: false },
+    ],
+  );
+  assert.equal(result.results[0].result.video.cid, item.ctx.video.cid);
+  for (const invalid of [
+    { videos: [] },
+    { videos: Array.from({ length: 11 }, () => videos[1]) },
+    { videos: [videos[0], videos[0]] },
+    { videos: [{ ...videos[0], cid: 1 }] },
+  ]) {
+    const bad = await fetch(`${app.origin}/v1/segments-by-video/batch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(invalid),
+    });
+    assert.equal(bad.status, 400);
+  }
+});
+
 test("all prompt generations coexist under separate shared cache identities", async (t) => {
   const app = await fixture(t);
   const item = await candidate();

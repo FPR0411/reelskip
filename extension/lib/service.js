@@ -379,8 +379,8 @@ export class AnalysisService {
   // shared cache without reading subtitles. Returns a prepare()-shaped payload whose
   // record carries absolute segment times (cueCount 0, subtitle source blank because no
   // transcript was read). Any failure is swallowed so the normal subtitle path continues.
-  async sharedByVideo(input) {
-    if (!this.shared || typeof this.shared.lookupByVideo !== "function") {
+  async sharedByVideo(input, prefetchedPayload = undefined) {
+    if (!this.shared) {
       return null;
     }
     const settings = await this.settings();
@@ -388,11 +388,16 @@ export class AnalysisService {
       return null;
     }
     const id = identity(input);
-    let payload;
-    try {
-      payload = await this.probeByVideo(id, settings);
-    } catch {
-      return null;
+    let payload = prefetchedPayload;
+    if (payload === undefined) {
+      if (typeof this.shared.lookupByVideo !== "function") {
+        return null;
+      }
+      try {
+        payload = await this.probeByVideo(id, settings);
+      } catch {
+        return null;
+      }
     }
     if (!payload || !Array.isArray(payload.segments) || payload.segments.length === 0) {
       return null;
@@ -484,6 +489,37 @@ export class AnalysisService {
       metrics: { apiCalls: 0, cacheHits: 1 },
       fastPath: true,
     };
+  }
+  async prefetchByVideo(inputs) {
+    if (!Array.isArray(inputs) || inputs.length === 0 || inputs.length > 10) {
+      return { requested: 0, cached: 0 };
+    }
+    const settings = await this.settings();
+    if (!settings.sharedRead || typeof this.shared?.lookupByVideoBatch !== "function") {
+      return { requested: inputs.length, cached: 0 };
+    }
+    const videos = [];
+    const seen = new Set();
+    for (const input of inputs) {
+      try {
+        const id = identity(input);
+        const key = `${id.bvid}:p${id.page}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          videos.push(id);
+        }
+      } catch {
+        return { requested: inputs.length, cached: 0 };
+      }
+    }
+    const results = await this.shared.lookupByVideoBatch(videos, settings);
+    let cached = 0;
+    for (const item of results) {
+      if (item.result && (await this.sharedByVideo(item, item.result))) {
+        cached++;
+      }
+    }
+    return { requested: videos.length, cached };
   }
   makeRecord(context, labels, details = {}) {
     const validated = validateLabels(context, labels);

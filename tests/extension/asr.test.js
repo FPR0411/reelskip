@@ -264,6 +264,56 @@ test("markers saved under an earlier database name are adopted once", async () =
   assert.equal((await reopened.all("records")).length, 1);
 });
 
+test("video identity index upgrades existing records without rewriting them", async () => {
+  const factory = new IDBFactory();
+  const name = "reelskip-index-upgrade-v2";
+  const previous = await new Promise((resolve, reject) => {
+    const request = factory.open(name, 2);
+    request.onupgradeneeded = () => {
+      const records = request.result.createObjectStore("records", { keyPath: "key" });
+      records.createIndex("createdAt", "createdAt");
+      request.result.createObjectStore("contexts", { keyPath: "route" });
+      request.result.createObjectStore("jobs", { keyPath: "route" });
+      request.result.createObjectStore("outbox", { keyPath: "id" });
+      request.result.createObjectStore("events", { keyPath: "id", autoIncrement: true });
+      request.result.createObjectStore("transcripts", { keyPath: "key" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const store = previous.transaction("records", "readwrite").objectStore("records");
+  store.put({
+    key: "legacy-match",
+    version: 1,
+    video: { bvid: "BV-index", page: 2 },
+  });
+  store.put({
+    key: "compact-match",
+    v: 2,
+    bp: "BV-index:p2",
+    video: { bvid: "BV-index", page: 2 },
+  });
+  store.put({
+    key: "other-video",
+    version: 1,
+    video: { bvid: "BV-other", page: 2 },
+  });
+  await new Promise((resolve, reject) => {
+    const transaction = previous.transaction("records", "readwrite");
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+  previous.close();
+
+  const db = new LocalDB(factory, name);
+  const rows = await db.recordsByVideo("BV-index", 2);
+  const upgraded = await db.open();
+  const indexNames = Array.from(upgraded.transaction("records").objectStore("records").indexNames);
+  upgraded.close();
+
+  assert.deepEqual(rows.map((row) => row.key).sort(), ["compact-match", "legacy-match"]);
+  assert.ok(indexNames.includes("videoIdentity"));
+});
 test("pinned bundled runtime bytes and public model source match reviewed assets", async () => {
   const root = new URL("../../extension/asr/vendor/", import.meta.url);
   const manifest = JSON.parse(await readFile(new URL("provenance.json", root), "utf8"));

@@ -309,6 +309,29 @@ async function handle(message, sender) {
       };
     }
   }
+  if (message.type === "PREFETCH_CACHE") {
+    await pageIdentity(sender, message.video);
+    assert(
+      pageRouteFromUrl((await chrome.tabs.get(sender.tab.id)).url || "")?.kind === "list",
+      "SENDER",
+      "批量预取仅允许从播放列表页面发起。",
+    );
+    assert(
+      Array.isArray(message.videos) &&
+        message.videos.length > 0 &&
+        message.videos.length <= 10 &&
+        message.videos.every(
+          (video) =>
+            video &&
+            Object.keys(video).length === 2 &&
+            typeof video.bvid === "string" &&
+            Number.isSafeInteger(video.page),
+        ),
+      "MESSAGE",
+      "批量预取列表异常。",
+    );
+    return service.prefetchByVideo(message.videos);
+  }
   if (message.type === "ANALYZE") {
     const ref = await pageIdentity(sender, message.video);
     assert(
