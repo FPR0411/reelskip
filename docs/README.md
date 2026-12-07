@@ -15,6 +15,7 @@
 - [模型输入输出精简方案与决策](compact-prompt-plan.md)
 - [本地语音识别接入设计](local-asr-integration.md)
 - [本地ASR试用说明](asr-trial.md)
+- [0.1.6 beta更新日志](releases/0.1.6.md)
 - [0.1.5 beta更新日志](releases/0.1.5.md)
 - [0.1.4 beta更新日志](releases/0.1.4.md)
 - [0.1.9更新日志](releases/0.1.9.md)
