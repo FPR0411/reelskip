@@ -48,6 +48,84 @@ globalThis.ReelSkipContent = function startContent(transport) {
   let skipSequence = 0;
   const ignored = new Set();
   const completed = new Set();
+  const promptedVideos = new Set();
+  let costDialog = null;
+  function dismissCostDialog() {
+    if (costDialog) {
+      costDialog.close();
+      costDialog.remove();
+      costDialog = null;
+    }
+  }
+  function offerAnalysis(warning) {
+    const identity = `${ref.bvid || ref.route}:${ref.page || 1}:${state.video?.cid || ""}`;
+    if (promptedVideos.has(identity)) {
+      return;
+    }
+    promptedVideos.add(identity);
+    const epoch = generation;
+    const dialog = document.createElement("dialog");
+    costDialog = dialog;
+    dialog.setAttribute("aria-label", "ReelSkip 视频识别确认");
+    dialog.style.cssText =
+      "max-width:min(26rem,85vw);padding:20px;border:1px solid #cbd5e1;border-radius:12px;background:white;color:#172b40;margin:auto;font:16px/1.6 system-ui";
+    const heading = document.createElement("strong");
+    heading.textContent = state.asrRequired
+      ? "先在本地转写，再识别广告？"
+      : "要识别这个视频里的广告吗？";
+    const description = document.createElement("p");
+    const needsSettings =
+      !settings.hasKey || !settings.consent || (state.asrRequired && !settings.asrEnabled);
+    description.style.whiteSpace = "pre-line";
+    description.textContent =
+      warning + (needsSettings ? " 请先在设置中完成 AI 授权或开启所需的本地转写。" : "");
+    const later = document.createElement("button");
+    later.textContent = "暂不识别";
+    later.autofocus = true;
+    const proceed = document.createElement("button");
+    proceed.textContent = needsSettings ? "打开设置" : "开始识别";
+    for (const button of [later, proceed]) {
+      button.type = "button";
+      button.style.cssText = "margin:8px 8px 0 0;padding:6px 14px;cursor:pointer";
+      button.addEventListener("click", (event) => {
+        if (!event.isTrusted || costDialog !== dialog) {
+          return;
+        }
+        dismissCostDialog();
+        if (
+          button === later ||
+          epoch !== generation ||
+          P.parse(location.href)?.route !== ref?.route ||
+          state.record ||
+          state.filtered ||
+          state.exempt ||
+          state.error ||
+          loading ||
+          analyzing ||
+          uploading
+        ) {
+          return;
+        }
+        if (
+          needsSettings ||
+          !settings.consent ||
+          !settings.hasKey ||
+          (state.asrRequired && !settings.asrEnabled)
+        ) {
+          void send({ type: "OPEN_OPTIONS" }).catch(showError);
+        } else {
+          void analyze(false, false);
+        }
+      });
+    }
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      dismissCostDialog();
+    });
+    dialog.append(heading, description, later, proceed);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   const autoAttempted = new Set();
   let seekIntent = null;
   let externalSeek = false;
@@ -219,6 +297,15 @@ globalThis.ReelSkipContent = function startContent(transport) {
       state.record?.key !== result.record?.key ||
       state.record?.createdAt !== result.record?.createdAt;
     state = result;
+    if (
+      result.record ||
+      result.error ||
+      result.filtered ||
+      result.exempt ||
+      !analysisConfirmation()
+    ) {
+      dismissCostDialog();
+    }
     if (result.settings) {
       settings = result.settings;
       settingsReady = true;
@@ -358,25 +445,40 @@ globalThis.ReelSkipContent = function startContent(transport) {
     if (Number(state.transcriptCharacters) > 120000) {
       reasons.push("字幕超过12万字符，自动识别已暂停。继续可能发送大量文本给 AI。");
     }
-    if (state.asrRequired && Number(state.video?.duration) > 40 * 60) {
-      reasons.push("未检测到字幕且视频超过40分钟，需要先下载音轨并进行本地转写。");
+    if (Number(state.video?.duration) > 40 * 60) {
+      reasons.push(
+        state.asrRequired
+          ? "视频超过40分钟且没有字幕，需要先下载音轨并进行本地转写。"
+          : "视频超过40分钟，将使用已有字幕进行识别。",
+      );
     }
     if (!reasons.length) {
       return "";
     }
-    return `${reasons.join("\n\n")}\n\n继续识别可能消耗大量 Token，并导致较高计费。只有确认后才继续；取消不会调用 AI。是否继续？`;
+    return `${reasons.join("\n\n")}\n\n继续识别可能消耗大量 Token 并产生较高费用。确认后才开始。`;
   }
   function maybeAuto() {
     if (
       !ref ||
       state.record ||
       (!state.cueCount && !state.asrRequired) ||
-      Number(state.transcriptCharacters) > 120000 ||
-      (state.asrRequired && Number(state.video?.duration) > 40 * 60) ||
       state.exempt ||
+      state.filtered ||
+      state.error ||
       loading ||
       analyzing ||
+      uploading ||
       document.visibilityState !== "visible" ||
+      P.parse(location.href)?.route !== ref.route
+    ) {
+      return;
+    }
+    const warning = analysisConfirmation();
+    if (warning) {
+      offerAnalysis(warning);
+      return;
+    }
+    if (
       !settings.autoAnalyze ||
       !settings.consent ||
       !settings.hasKey ||
@@ -740,6 +842,7 @@ globalThis.ReelSkipContent = function startContent(transport) {
           return y.width * y.height - x.width * x.height;
         })[0] || null;
     if (next?.route !== ref?.route) {
+      dismissCostDialog();
       awaitMedia = Boolean(
         ref &&
         candidate &&
@@ -852,6 +955,7 @@ globalThis.ReelSkipContent = function startContent(transport) {
       return () => observers.delete(listener);
     },
     destroy() {
+      dismissCostDialog();
       generation++;
       ref = null;
       clearInterval(interval);

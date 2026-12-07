@@ -23,7 +23,7 @@ export function activePromptVersion(settings) {
 export const SCHEMA_VERSION = 1;
 export const MAX_BYTES = 4 * 1024 * 1024;
 export const MAX_AUTO_ANALYSIS_CHARACTERS = 120000;
-export const LONG_ASR_CONFIRM_SECONDS = 40 * 60;
+export const LONG_VIDEO_CONFIRM_SECONDS = 40 * 60;
 export const DEFAULT_SETTINGS = Object.freeze({
   consent: false,
   autoAnalyze: false,

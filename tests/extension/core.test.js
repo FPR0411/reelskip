@@ -116,7 +116,7 @@ test("subtitle normalization accepts transcripts beyond the former 120k limit an
   }));
   const result = await normalize(longVideo, longBody);
   assert.equal(result.cues.length, 13);
-  assert.ok(result.transcriptCharacters > 120000);
+  assert.equal(result.transcriptCharacters, 130000);
 });
 
 test("invalid subtitle times, ordering, text and limits fail closed", async () => {

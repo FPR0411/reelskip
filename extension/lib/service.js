@@ -5,7 +5,7 @@ import {
   OUTLINE_PROMPT_VERSION,
   PROMPT_VERSION,
   MAX_AUTO_ANALYSIS_CHARACTERS,
-  LONG_ASR_CONFIRM_SECONDS,
+  LONG_VIDEO_CONFIRM_SECONDS,
 } from "./constants.js";
 import { ASR_VERSION, exemptVideo } from "./asr-config.js";
 import { audioTrack } from "./audio.js";
@@ -22,6 +22,7 @@ import {
   validateLabels,
   canonical,
   normalize,
+  subtitleCharacters,
   hash,
 } from "./core.js";
 
@@ -173,7 +174,7 @@ export class AnalysisService {
     ) {
       return cached.context;
     }
-    const taskKey = `${route}:${allowAsr}:${cacheOnly}:${policy}`;
+    const taskKey = `${route}:${allowAsr}:${automatic}:${cacheOnly}:${policy}`;
     if (this.loading.has(taskKey)) {
       return this.loading.get(taskKey);
     }
@@ -206,7 +207,7 @@ export class AnalysisService {
         if (
           error.code === "NO_SUBTITLE" &&
           metadata &&
-          metadata.video.duration > LONG_ASR_CONFIRM_SECONDS &&
+          metadata.video.duration > LONG_VIDEO_CONFIRM_SECONDS &&
           (automatic || !settings.asrEnabled || !this.asr)
         ) {
           const notice = settings.asrEnabled
@@ -239,7 +240,9 @@ export class AnalysisService {
           return context;
         }
         // Optional platform dependencies gate fresh ASR only; saved transcripts remain reusable.
-        await this.asr.ensureAvailable?.();
+        if (allowAsr || metadata.video.duration <= LONG_VIDEO_CONFIRM_SECONDS) {
+          await this.asr.ensureAvailable?.();
+        }
         if (!allowAsr) {
           return {
             video: metadata.video,
@@ -302,7 +305,7 @@ export class AnalysisService {
       video_key: context.video_key,
       transcript_sha256: context.transcript_sha256,
       cueCount: context.cues.length,
-      transcriptCharacters: context.transcriptCharacters ?? JSON.stringify(context.cues).length,
+      transcriptCharacters: context.transcriptCharacters ?? subtitleCharacters(context.cues),
       subtitleSource: context.source,
       exempt: Boolean(context.exempt),
       filtered: Boolean(context.filtered),
@@ -810,11 +813,14 @@ export class AnalysisService {
           };
         }
       }
-      const transcriptCharacters =
-        context.transcriptCharacters ?? JSON.stringify(context.cues).length;
-      if (automatic && transcriptCharacters > MAX_AUTO_ANALYSIS_CHARACTERS) {
+      const transcriptCharacters = context.transcriptCharacters ?? subtitleCharacters(context.cues);
+      if (
+        automatic &&
+        (transcriptCharacters > MAX_AUTO_ANALYSIS_CHARACTERS ||
+          context.video.duration > LONG_VIDEO_CONFIRM_SECONDS)
+      ) {
         const notice =
-          "字幕超过12万字符，已跳过自动广告识别。可在弹窗中手动确认继续；可能消耗大量 Token 并产生较高费用。";
+          "字幕超过12万字符或视频超过40分钟，已暂停自动识别。请在视频页确认；继续可能消耗大量 Token 并产生较高费用。";
         await update({ status: "done", stage: "manual-confirm", message: notice });
         return { ...this.contextInfo(context), record: null, notice, job };
       }

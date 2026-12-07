@@ -916,16 +916,25 @@ test("uploader and tag filter short-circuits subtitle, ASR and model work", asyn
   assert.equal(count.model, 0);
 });
 
-test("automatic analysis defers oversized subtitles without calling the model", async (t) => {
-  const f = await fixture({ settings: async () => ({ ...defaults, autoAnalyze: true }) });
-  t.after(async () => (await f.db.open()).close());
-  f.service.bili.load = async () => ({ ...f.ctx, transcriptCharacters: 120001 });
-  const result = await f.service.analyze(ref, { automatic: true });
-  assert.equal(result.record, null);
-  assert.match(result.notice, /手动确认/);
-  assert.match(result.notice, /Token/);
-  assert.equal(f.count.model, 0);
-});
+for (const [duration, transcriptCharacters] of [
+  [2401, 100],
+  [2400, 120001],
+]) {
+  test(`automatic analysis defers ${duration}s / ${transcriptCharacters} characters before calling the model`, async (t) => {
+    const f = await fixture({ settings: async () => ({ ...defaults, autoAnalyze: true }) });
+    t.after(async () => (await f.db.open()).close());
+    f.service.bili.load = async () => ({
+      ...f.ctx,
+      video: { ...f.ctx.video, duration },
+      transcriptCharacters,
+    });
+    const result = await f.service.analyze(ref, { automatic: true });
+    assert.equal(result.record, null);
+    assert.match(result.notice, /视频页确认/);
+    assert.match(result.notice, /Token/);
+    assert.equal(f.count.model, 0);
+  });
+}
 
 test("manual correction of a shared marker can be submitted for review without AI use", async (t) => {
   const requests = [];

@@ -97,6 +97,12 @@ function fixture({
         this.emit("click", { isTrusted });
       }
     }
+    showModal() {
+      this.open = true;
+    }
+    close() {
+      this.open = false;
+    }
     getBoundingClientRect() {
       return { width: 640, height: 360 };
     }
@@ -708,6 +714,85 @@ test("automatic analysis waits for manual confirmation when subtitle payload exc
   await flush();
   assert.equal(f.requests.filter((request) => request.type === "ANALYZE").length, 0);
 });
+test("video page proactively asks once before costly analysis, even with automatic analysis off", async () => {
+  for (const [duration, transcriptCharacters, accept] of [
+    [2400, 120001, false],
+    [2401, 100, true],
+    [2401, 120001, false],
+    [2400, 120000, false],
+  ]) {
+    const settings = { autoAnalyze: false, hasKey: true, consent: true };
+    const f = await ready({
+      record: null,
+      handler: async (request) =>
+        request.type === "GET_PAGE_STATE"
+          ? {
+              ok: true,
+              data: {
+                record: null,
+                cueCount: 20,
+                video: { ...ref, duration },
+                transcriptCharacters,
+                settings,
+              },
+            }
+          : undefined,
+    });
+    const dialogs = () => f.document.body.children.filter((node) => node.tag === "dialog");
+    if (duration === 2400 && transcriptCharacters === 120000) {
+      assert.equal(dialogs().length, 0);
+      continue;
+    }
+    assert.equal(dialogs().length, 1);
+    const dialog = dialogs()[0];
+    assert.ok(dialog.open);
+    assert.match(dialog.children.map((node) => node.textContent).join(" "), /Token.*费用/s);
+    const choice = dialog.children.find(
+      (node) => node.textContent === (accept ? "开始识别" : "暂不识别"),
+    );
+    choice.click(false);
+    assert.equal(f.requests.filter((r) => r.type === "ANALYZE").length, 0);
+    choice.click();
+    await flush();
+    f.tick();
+    assert.equal(dialogs().length, 0);
+    const analyses = f.requests.filter((r) => r.type === "ANALYZE");
+    assert.equal(analyses.length, Number(accept));
+    if (accept) {
+      assert.equal(analyses[0].automatic, false);
+    }
+  }
+});
+
+test("a long unsubtitled video asks before ASR; switching to a cached part dismisses the old question", async () => {
+  const settings = { hasKey: true, consent: true, asrEnabled: true, autoAnalyze: true };
+  const f = await ready({
+    handler: async ({ type, video }) =>
+      type === "GET_PAGE_STATE"
+        ? {
+            ok: true,
+            data: {
+              settings,
+              video: { ...video, duration: 2500 },
+              asrRequired: video.page === 1,
+              cueCount: 0,
+              record: video.page === 1 ? null : sample(),
+            },
+          }
+        : undefined,
+  });
+  const dialogs = () => f.document.body.children.filter((node) => node.tag === "dialog");
+  const old = dialogs()[0];
+  assert.match(old.children[1].textContent, /本地转写/);
+  const proceed = old.children.at(-1);
+  f.location.href += "?p=2";
+  f.tick();
+  await flush();
+  assert.equal(dialogs().length, 0);
+  proceed.click();
+  assert.equal(f.requests.filter((r) => r.type === "ANALYZE" || r.transcribeForCache).length, 0);
+});
+
 test("keyless primary action refreshes shared markers and cached markers still auto-skip", async () => {
   const f = await ready({
     settings: { hasKey: false, consent: false, sharedRead: true, autoSkip: true },

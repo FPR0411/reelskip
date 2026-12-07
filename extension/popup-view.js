@@ -488,11 +488,13 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     if (Number(state?.transcriptCharacters) > 120000) {
       reasons.push("字幕超过12万字符，自动识别已暂停。继续可能发送大量文本给 AI。");
     }
-    if (state?.asrRequired && Number(state.video?.duration) > 40 * 60) {
+    if (Number(state?.video?.duration) > 40 * 60) {
       reasons.push(
-        state.settings?.asrEnabled === false
-          ? "未检测到字幕且视频超过40分钟；本地转写目前关闭。确认后将打开设置页，不会启动 AI。"
-          : "未检测到字幕且视频超过40分钟，需要先下载音轨并进行本地转写。",
+        !state.asrRequired
+          ? "视频超过40分钟，将使用已有字幕进行识别。"
+          : state.settings?.asrEnabled === false
+            ? "未检测到字幕且视频超过40分钟；本地转写目前关闭。确认后将打开设置页，不会启动 AI。"
+            : "未检测到字幕且视频超过40分钟，需要先下载音轨并进行本地转写。",
       );
     }
     if (!reasons.length) {

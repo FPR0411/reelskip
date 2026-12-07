@@ -93,6 +93,9 @@ export async function hash(value) {
   );
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+export function subtitleCharacters(cues) {
+  return cues.reduce((count, cue) => count + cue.content.length, 0);
+}
 export async function normalize(videoInput, body, source = "bilibili:ai-zh") {
   const id = identity(videoInput);
   assert(
@@ -134,7 +137,7 @@ export async function normalize(videoInput, body, source = "bilibili:ai-zh") {
     version: 1,
     video,
     cues,
-    transcriptCharacters: JSON.stringify(cues).length,
+    transcriptCharacters: subtitleCharacters(cues),
     source,
     video_key: `${video.bvid}:p${video.page}:${video.cid}`,
     transcript_sha256: await hash({ video, cues }),
