@@ -95,6 +95,40 @@ test("ASR defaults, adjustable decimal exemption and strict boundary", () => {
     assert.throws(() => validateSettings(patch));
   }
 });
+test("long no-subtitle state is surfaced without audio work when ASR is disabled", async () => {
+  const f = fixture({ asrEnabled: false });
+  f.service.bili.metadata = async () => ({ video: { ...video, duration: 40 * 60 + 1 } });
+  const result = await f.service.prepare(ref);
+  assert.equal(result.asrRequired, true);
+  assert.match(result.notice, /本地转写当前关闭/);
+  assert.equal(f.count.audio, 0);
+  assert.equal(f.count.asr, 0);
+  assert.equal(f.count.model, 0);
+});
+
+test("automatic analysis does not download audio for no-subtitle videos longer than 40 minutes", async () => {
+  const f = fixture();
+  f.state.autoAnalyze = true;
+  f.service.bili.metadata = async () => ({ video: { ...video, duration: 40 * 60 + 1 } });
+  const result = await f.service.analyze(ref, { automatic: true });
+  assert.equal(result.record, null);
+  assert.equal(result.asrRequired, true);
+  assert.match(result.notice, /手动确认|确认/);
+  assert.equal(f.count.audio, 0);
+  assert.equal(f.count.asr, 0);
+  assert.equal(f.count.model, 0);
+});
+
+test("manual analysis after confirmation uses the existing ASR path on a long video", async () => {
+  const f = fixture();
+  f.service.bili.metadata = async () => ({ video: { ...video, duration: 40 * 60 + 1 } });
+  const result = await f.service.analyze(ref);
+  assert.ok(result.record);
+  assert.equal(f.count.audio, 1);
+  assert.equal(f.count.asr, 1);
+  assert.equal(f.count.model, 1);
+});
+
 test("short video exits before subtitles, audio, ASR, model and shared cache even on forced analysis", async () => {
   const f = fixture({ shortVideoExempt: true, shortVideoMinutes: 2 });
   assert.equal((await f.service.prepare(ref)).exempt, true);

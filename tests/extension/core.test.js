@@ -107,6 +107,18 @@ test("stable canonical hash and subtitle normalization", async () => {
     ).transcript_sha256,
   );
 });
+test("subtitle normalization accepts transcripts beyond the former 120k limit and reports their size", async () => {
+  const longVideo = { ...video, duration: 200 };
+  const longBody = Array.from({ length: 13 }, (_, index) => ({
+    from: index * 10,
+    to: index * 10 + 1,
+    content: "x".repeat(10000),
+  }));
+  const result = await normalize(longVideo, longBody);
+  assert.equal(result.cues.length, 13);
+  assert.ok(result.transcriptCharacters > 120000);
+});
+
 test("invalid subtitle times, ordering, text and limits fail closed", async () => {
   for (const cues of [
     [],
@@ -123,12 +135,7 @@ test("invalid subtitle times, ordering, text and limits fail closed", async () =
     await assert.rejects(normalize(video, cues));
   }
   await assert.rejects(normalize({ ...video, cid: "1" }, body));
-  await assert.rejects(
-    normalize(
-      video,
-      Array.from({ length: 20 }, (_, i) => ({ from: i, to: i + 1, content: "字".repeat(9000) })),
-    ),
-  );
+  await assert.rejects(normalize(video, [{ from: 0, to: 1, content: "字".repeat(10001) }]));
 });
 test("URL identity pins host and exact BV/P", () => {
   assert.deepEqual(fromUrl(`https://www.bilibili.com/video/${ref.bvid}/?p=2`), { ...ref, page: 2 });

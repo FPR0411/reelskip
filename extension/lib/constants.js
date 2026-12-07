@@ -1,5 +1,5 @@
 export const MODEL = "deepseek-flash";
-export const BUILD_VERSION = "0.1.6";
+export const BUILD_VERSION = "0.1.6.1";
 export const SETTINGS_VERSION = 7;
 export const DEFAULT_SHARED_URL = "https://reelskip.stackferry.xyz";
 // Hosts that earlier builds shipped as the built-in service. None of them answers
@@ -22,6 +22,8 @@ export function activePromptVersion(settings) {
 }
 export const SCHEMA_VERSION = 1;
 export const MAX_BYTES = 4 * 1024 * 1024;
+export const MAX_AUTO_ANALYSIS_CHARACTERS = 120000;
+export const LONG_ASR_CONFIRM_SECONDS = 40 * 60;
 export const DEFAULT_SETTINGS = Object.freeze({
   consent: false,
   autoAnalyze: false,

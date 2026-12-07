@@ -202,6 +202,89 @@ test("a stale poll response cannot replace the state returned by a newer command
   assert.equal(f.get("toggle")["aria-checked"], "false");
 });
 
+test("oversized transcripts require explicit confirmation with token-cost warning", async () => {
+  let prompt = "";
+  const f = await setup();
+  f.sandbox.confirm = (message) => {
+    prompt = message;
+    return false;
+  };
+  const state = sample();
+  state.record = null;
+  state.recordToken = "";
+  state.transcriptCharacters = 120001;
+  state.video.duration = 120;
+  f.setState(state);
+  await f.poll();
+  await f.get("analyze").emit("click");
+  await flush();
+  assert.match(prompt, /Token/);
+  assert.match(prompt, /费用|计费/);
+  assert.equal(
+    f.requests.some((message) => message.action === "analyze"),
+    false,
+  );
+});
+
+test("long no-subtitle videos require confirmation before the existing ASR action", async () => {
+  let prompt = "";
+  const f = await setup();
+  f.sandbox.confirm = (message) => {
+    prompt = message;
+    return true;
+  };
+  const state = sample();
+  state.record = null;
+  state.recordToken = "";
+  state.asrRequired = true;
+  state.video.duration = 40 * 60 + 1;
+  f.setState(state);
+  await f.poll();
+  await f.get("analyze").emit("click");
+  await flush();
+  assert.match(prompt, /本地转写/);
+  assert.match(prompt, /Token/);
+  assert.match(prompt, /费用|计费/);
+  assert.equal(f.requests.at(-1).action, "analyze");
+});
+
+test("long no-subtitle video with ASR disabled opens settings after confirmation", async () => {
+  let prompt = "";
+  const f = await setup();
+  f.sandbox.confirm = (message) => {
+    prompt = message;
+    return true;
+  };
+  const state = sample();
+  state.record = null;
+  state.recordToken = "";
+  state.asrRequired = true;
+  state.video.duration = 40 * 60 + 1;
+  state.settings.asrEnabled = false;
+  f.setState(state);
+  await f.poll();
+  await f.get("analyze").emit("click");
+  await flush();
+  assert.match(prompt, /本地转写目前关闭/);
+  assert.match(prompt, /Token/);
+  assert.equal(f.options(), 1);
+  assert.equal(
+    f.requests.some((message) => message.action === "analyze"),
+    false,
+  );
+});
+
+test("correction control is unavailable until a record exists", async () => {
+  const f = await setup();
+  const state = sample();
+  state.record = null;
+  state.recordToken = "";
+  f.setState(state);
+  await f.poll();
+  assert.equal(f.get("edit").disabled, true);
+  assert.equal(f.get("correction").hidden, true);
+});
+
 test("popup manual correction edits segments and saves without a model call", async () => {
   const f = await setup({
     handler: async (message) => {
@@ -263,6 +346,23 @@ test("popup loads the transcript for viewing and exports markers/transcript", as
   await f.get("export-json").emit("click");
   assert.ok(downloads.some((item) => /开始\(秒\)/.test(item.text)));
   assert.ok(downloads.some((item) => item.text.includes('"transcript"')));
+});
+
+test("manually corrected shared markers expose a no-AI moderation submission", async () => {
+  const f = await setup();
+  const state = sample();
+  state.record.sharedSource = true;
+  state.record.manual = true;
+  state.record.feedbackAvailable = true;
+  f.setState(state);
+  await f.poll();
+  assert.equal(f.get("upload").hidden, false);
+  assert.equal(f.get("upload").textContent, "提交修正反馈（人工审核）");
+  assert.equal(f.get("report").hidden, true);
+  assert.match(f.get("upload-status").textContent, /不调用 AI/);
+  await f.get("upload").emit("click");
+  await flush();
+  assert.equal(f.requests.at(-1).action, "upload");
 });
 
 test("popup exposes AI error reporting only for shared records and dispatches report action", async () => {

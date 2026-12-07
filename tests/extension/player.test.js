@@ -685,6 +685,29 @@ test("automatic analysis runs once per route only in visible opted-in pages", as
   assert.equal(f.requests.find((r) => r.type === "ANALYZE").automatic, true);
 });
 
+test("automatic analysis waits for manual confirmation when subtitle payload exceeds 120k", async () => {
+  const settings = { autoAnalyze: true, hasKey: true, consent: true };
+  const f = await ready({
+    record: null,
+    settings,
+    handler: async (request) =>
+      request.type === "GET_PAGE_STATE"
+        ? {
+            ok: true,
+            data: {
+              record: null,
+              cueCount: 500,
+              transcriptCharacters: 120001,
+              video: { ...ref, duration: 1200 },
+              settings,
+            },
+          }
+        : undefined,
+  });
+  f.tick();
+  await flush();
+  assert.equal(f.requests.filter((request) => request.type === "ANALYZE").length, 0);
+});
 test("keyless primary action refreshes shared markers and cached markers still auto-skip", async () => {
   const f = await ready({
     settings: { hasKey: false, consent: false, sharedRead: true, autoSkip: true },

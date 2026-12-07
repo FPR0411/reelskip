@@ -916,6 +916,51 @@ test("uploader and tag filter short-circuits subtitle, ASR and model work", asyn
   assert.equal(count.model, 0);
 });
 
+test("automatic analysis defers oversized subtitles without calling the model", async (t) => {
+  const f = await fixture({ settings: async () => ({ ...defaults, autoAnalyze: true }) });
+  t.after(async () => (await f.db.open()).close());
+  f.service.bili.load = async () => ({ ...f.ctx, transcriptCharacters: 120001 });
+  const result = await f.service.analyze(ref, { automatic: true });
+  assert.equal(result.record, null);
+  assert.match(result.notice, /手动确认/);
+  assert.match(result.notice, /Token/);
+  assert.equal(f.count.model, 0);
+});
+
+test("manual correction of a shared marker can be submitted for review without AI use", async (t) => {
+  const requests = [];
+  const shared = new SharedClient(
+    async (url, init) => {
+      requests.push({ url: new URL(url), init });
+      return new Response(
+        JSON.stringify({ schema_version: 1, status: "pending", submission_id: "report-1" }),
+        { headers: { "Content-Type": "application/json" } },
+      );
+    },
+    async () => true,
+  );
+  const f = await fixture({
+    shared,
+    settings: async () => ({ ...defaults, sharedUpload: true, autoUpload: false }),
+  });
+  t.after(async () => (await f.db.open()).close());
+  const original = { ...f.service.makeRecord(f.ctx, labels(f.ctx)), source: "shared" };
+  await f.db.put("records", original);
+  await f.service.editRecord(original.key, {
+    summary: "人工纠正广告结果",
+    segments: [
+      { start_id: 2, end_id: 3, start: 12, end: 18, brand: "人工修正品牌", reason: "人工核实" },
+    ],
+  });
+  const result = await f.service.upload(original.key);
+  assert.equal(result.status, "pending");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url.pathname, "/v1/reports");
+  const body = JSON.parse(requests[0].init.body);
+  assert.equal(body.original.transcript_sha256, original.transcript_sha256);
+  assert.equal(body.candidate.labels.segments[0].brand, "人工修正品牌");
+  assert.equal(f.count.model, 0);
+});
 test("manual edit rewrites segments locally, marks them manual and keeps cache identity", async (t) => {
   const f = await fixture();
   t.after(async () => (await f.db.open()).close());

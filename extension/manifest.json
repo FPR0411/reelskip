@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ReelSkip · AI 广告跳过",
-  "version": "0.1.6",
-  "version_name": "0.1.6 beta",
+  "version": "0.1.6.1",
+  "version_name": "0.1.6.1 B",
   "description": "读取页面字幕和线上共享缓存，直连个人 AI 服务或任意 OpenAI 兼容服务识别广告，在进度条标记区间并按需跳过；支持作者/标签过滤、弹幕空降与手动纠错。仅供学习交流使用，请勿用于商业用途。",
   "minimum_chrome_version": "120",
   "icons": {

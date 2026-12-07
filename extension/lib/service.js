@@ -4,6 +4,8 @@ import {
   MODEL,
   OUTLINE_PROMPT_VERSION,
   PROMPT_VERSION,
+  MAX_AUTO_ANALYSIS_CHARACTERS,
+  LONG_ASR_CONFIRM_SECONDS,
 } from "./constants.js";
 import { ASR_VERSION, exemptVideo } from "./asr-config.js";
 import { audioTrack } from "./audio.js";
@@ -201,6 +203,23 @@ export class AnalysisService {
       try {
         return await this.bili.load(identity(input), progress, metadata);
       } catch (error) {
+        if (
+          error.code === "NO_SUBTITLE" &&
+          metadata &&
+          metadata.video.duration > LONG_ASR_CONFIRM_SECONDS &&
+          (automatic || !settings.asrEnabled || !this.asr)
+        ) {
+          const notice = settings.asrEnabled
+            ? "视频超过40分钟且没有字幕，已暂停自动转写。请手动确认是否下载音轨并本地转写；后续 AI 识别可能消耗大量 Token 并产生费用。"
+            : "视频超过40分钟且没有字幕；本地转写当前关闭。先在设置中开启本地转写，再手动确认下载音轨并识别广告，后续 AI 可能消耗大量 Token 并产生费用。";
+          return {
+            video: metadata.video,
+            cues: [],
+            asrRequired: true,
+            source: "",
+            notice,
+          };
+        }
         if (error.code !== "NO_SUBTITLE" || !metadata || !settings.asrEnabled || !this.asr) {
           throw error;
         }
@@ -283,6 +302,7 @@ export class AnalysisService {
       video_key: context.video_key,
       transcript_sha256: context.transcript_sha256,
       cueCount: context.cues.length,
+      transcriptCharacters: context.transcriptCharacters ?? JSON.stringify(context.cues).length,
       subtitleSource: context.source,
       exempt: Boolean(context.exempt),
       filtered: Boolean(context.filtered),
@@ -756,6 +776,10 @@ export class AnalysisService {
           "视频已切换，请重新读取共享缓存后报告。",
         );
       }
+      if (context.asrRequired) {
+        await update({ status: "done", stage: "manual-confirm", message: context.notice });
+        return { ...this.contextInfo(context), record: null, notice: context.notice, job };
+      }
       if (context.filtered) {
         await update({ status: "done", stage: "filtered", message: context.notice });
         return { ...this.contextInfo(context), record: null, notice: context.notice, job };
@@ -785,6 +809,14 @@ export class AnalysisService {
             metrics: await this.metrics(context),
           };
         }
+      }
+      const transcriptCharacters =
+        context.transcriptCharacters ?? JSON.stringify(context.cues).length;
+      if (automatic && transcriptCharacters > MAX_AUTO_ANALYSIS_CHARACTERS) {
+        const notice =
+          "字幕超过12万字符，已跳过自动广告识别。可在弹窗中手动确认继续；可能消耗大量 Token 并产生较高费用。";
+        await update({ status: "done", stage: "manual-confirm", message: notice });
+        return { ...this.contextInfo(context), record: null, notice, job };
       }
       const settings = await this.settings();
       if (exemptVideo(context.video, settings)) {
@@ -929,14 +961,42 @@ export class AnalysisService {
     const segments = normalizeEditedSegments(record.video.duration, edit.segments || []).map(
       (segment) => ({ ...segment, manual: true }),
     );
+    const summary =
+      typeof edit.summary === "string" ? edit.summary.slice(0, 4000) : record.summary || "";
+    const labels = {
+      ...(record.labels || {}),
+      video_key: record.video_key,
+      transcript_sha256: record.transcript_sha256,
+      summary,
+      segments: segments.map(({ start_id, end_id, brand, confidence, reason, evidence_ids }) => ({
+        start_id,
+        end_id,
+        brand,
+        confidence,
+        reason,
+        evidence_ids,
+      })),
+    };
+    const isShared = ["shared", "shared-cache"].includes(record.source);
+    const reportOriginal = isShared
+      ? record.reportOriginal || {
+          bvid: record.video.bvid,
+          page: record.video.page,
+          cid: record.video.cid,
+          transcript_sha256: record.transcript_sha256,
+          model: record.model,
+          prompt_version: record.promptVersion,
+        }
+      : record.reportOriginal;
     const updated = {
       ...record,
+      labels,
       segments,
-      summary:
-        typeof edit.summary === "string" ? edit.summary.slice(0, 4000) : record.summary || "",
+      summary,
+      ...(reportOriginal ? { reportOriginal } : {}),
       manual: true,
       editedAt: Date.now(),
-      source: record.source === "shared" ? "shared" : record.source || "deepseek",
+      source: record.source || "deepseek",
       createdAt: record.createdAt,
     };
     // A manual edit changes the payload; drop the previous upload receipts so a
@@ -962,9 +1022,10 @@ export class AnalysisService {
     const record = await this.db.get("records", key);
     assert(record, "CACHE", "请先生成并保存广告标记。");
     assert(
-      !["shared", "shared-cache"].includes(record.source),
+      !["shared", "shared-cache"].includes(record.source) ||
+        (record.manual && record.reportOriginal),
       "SHARED_ECHO",
-      "共享缓存不能作为独立识别结果再次投稿；请重新分析后上传。",
+      "共享缓存不能作为独立识别结果再次投稿；请先修正标记或重新分析后反馈。",
     );
     if (automatic && exemptVideo(record.video, settings)) {
       return null;

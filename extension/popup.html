@@ -65,7 +65,7 @@
           <button id="correction-toggle" type="button" class="link">收起</button>
         </div>
         <p class="hint">
-          修改起止时间（秒）、品牌或删除误报；「无广告」会清空全部区间。保存只影响本地标记，不重新计费。
+          修改起止时间（秒）、品牌或删除误报；「无广告」会清空全部区间。保存只影响本地标记，不重新计费。共享标记可再提交人工审核反馈。
         </p>
         <div id="correction-list"></div>
         <div class="correction-actions">
@@ -76,9 +76,10 @@
         <p id="correction-status" class="hint"></p>
       </div>
       <button id="upload" type="button" hidden>上传到线上缓存</button>
-      <button id="report" type="button" hidden>报告错误并重新分析</button>
+      <button id="report" type="button" hidden>AI 重新识别并反馈</button>
       <p id="report-note" class="hint" hidden>
-        会使用你配置且已授权的 AI 重新识别，可能产生用量；新结果需云端核验，不会立即覆盖原标记。
+        会使用你配置且已授权的 AI 重新识别，可能消耗大量 Token
+        并产生费用；新结果需云端核验，不会立即覆盖原标记。
       </p>
       <p id="upload-status" class="hint"></p>
       <footer>金色区间为符合跳过条件的广告。关闭面板后继续处理。</footer>

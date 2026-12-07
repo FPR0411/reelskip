@@ -23,8 +23,8 @@ test("manifest, package metadata and settings UI share the release version", asy
   assert.equal(lock.version, BUILD_VERSION);
   assert.equal(lock.packages[""].version, BUILD_VERSION);
   const html = await readFile(new URL("../extension/options.html", import.meta.url), "utf8");
-  assert.ok(html.includes(`v${BUILD_VERSION} beta · Chrome 扩展`));
-  assert.equal(manifest.version_name, `${BUILD_VERSION} beta`);
+  assert.ok(html.includes(`v${BUILD_VERSION} B · Chrome 扩展`));
+  assert.equal(manifest.version_name, `${BUILD_VERSION} B`);
 });
 
 test("player content script runs on standard video, playlist and concrete bangumi routes", async () => {

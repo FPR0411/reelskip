@@ -396,9 +396,15 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     $("toggle").setAttribute("aria-checked", String(Boolean(settings.autoSkip)));
     $("skip").disabled = busy || !current?.player?.canSkip;
     $("undo").disabled = busy || !current?.player?.canUndo;
-    $("upload").hidden = !record || !settings.sharedUpload;
-    $("report").hidden = !record?.sharedSource;
-    $("report-note").hidden = !record?.sharedSource;
+    $("edit").hidden = !record;
+    $("edit").disabled = busy || !record;
+    $("upload").hidden =
+      !record || !settings.sharedUpload || (record.sharedSource && !record.feedbackAvailable);
+    $("upload").textContent = record?.feedbackAvailable
+      ? "提交修正反馈（人工审核）"
+      : "上传到线上缓存";
+    $("report").hidden = !record?.sharedSource || Boolean(record?.feedbackAvailable);
+    $("report-note").hidden = !record?.sharedSource || Boolean(record?.feedbackAvailable);
     $("report").disabled =
       busy ||
       !record?.sharedSource ||
@@ -449,8 +455,9 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
       );
     }
     $("meta").textContent = lines.join("\n");
-    $("upload-status").textContent =
-      settings.sharedUpload && settings.autoUpload
+    $("upload-status").textContent = record?.feedbackAvailable
+      ? "修正已保存到本地；提交后进入云端人工审核，不调用 AI、不消耗 Token。"
+      : settings.sharedUpload && settings.autoUpload
         ? "新识别结果自动上传：开 · 可在设置中关闭"
         : "自动上传：关 · 可在设置中调整";
   }
@@ -476,7 +483,24 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
       render();
     }
   }
-  async function run(action, index) {
+  function analysisConfirmation(state) {
+    const reasons = [];
+    if (Number(state?.transcriptCharacters) > 120000) {
+      reasons.push("字幕超过12万字符，自动识别已暂停。继续可能发送大量文本给 AI。");
+    }
+    if (state?.asrRequired && Number(state.video?.duration) > 40 * 60) {
+      reasons.push(
+        state.settings?.asrEnabled === false
+          ? "未检测到字幕且视频超过40分钟；本地转写目前关闭。确认后将打开设置页，不会启动 AI。"
+          : "未检测到字幕且视频超过40分钟，需要先下载音轨并进行本地转写。",
+      );
+    }
+    if (!reasons.length) {
+      return "";
+    }
+    return `${reasons.join("\n\n")}\n\n继续识别可能消耗大量 Token，并导致较高计费。只有确认后才继续；取消不会调用 AI。是否继续？`;
+  }
+  async function run(action, index, extra) {
     if (disposed || !current?.video || sending) {
       return;
     }
@@ -485,7 +509,7 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     problem = "";
     render();
     try {
-      current = await page(action, index);
+      current = await page(action, index, extra);
     } catch (error) {
       problem = error.message;
     } finally {
@@ -498,9 +522,34 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
       continue;
     }
     $(action).addEventListener("click", (event) => {
-      if (event.isTrusted) {
-        run(action);
+      if (!event.isTrusted) {
+        return;
       }
+      if (action === "report") {
+        const accepted = confirm(
+          "将调用你配置的 AI 重新识别并提交纠错报告。可能消耗大量 Token 并产生较高费用；未确认前不会开始。是否继续？",
+        );
+        if (!accepted) {
+          return;
+        }
+      }
+      if (action === "analyze") {
+        const warning = analysisConfirmation(current);
+        if (warning && !confirm(warning)) {
+          return;
+        }
+        if (
+          current.asrRequired &&
+          Number(current.video?.duration) > 40 * 60 &&
+          current.settings?.asrEnabled === false
+        ) {
+          openOptions();
+          return;
+        }
+        run(action, undefined, { manualConfirmed: true });
+        return;
+      }
+      run(action);
     });
   }
   $("edit").addEventListener("click", (event) => {

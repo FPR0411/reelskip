@@ -353,11 +353,26 @@ globalThis.ReelSkipContent = function startContent(transport) {
       }
     }
   }
+  function analysisConfirmation() {
+    const reasons = [];
+    if (Number(state.transcriptCharacters) > 120000) {
+      reasons.push("字幕超过12万字符，自动识别已暂停。继续可能发送大量文本给 AI。");
+    }
+    if (state.asrRequired && Number(state.video?.duration) > 40 * 60) {
+      reasons.push("未检测到字幕且视频超过40分钟，需要先下载音轨并进行本地转写。");
+    }
+    if (!reasons.length) {
+      return "";
+    }
+    return `${reasons.join("\n\n")}\n\n继续识别可能消耗大量 Token，并导致较高计费。只有确认后才继续；取消不会调用 AI。是否继续？`;
+  }
   function maybeAuto() {
     if (
       !ref ||
       state.record ||
       (!state.cueCount && !state.asrRequired) ||
+      Number(state.transcriptCharacters) > 120000 ||
+      (state.asrRequired && Number(state.video?.duration) > 40 * 60) ||
       state.exempt ||
       loading ||
       analyzing ||
@@ -569,13 +584,20 @@ globalThis.ReelSkipContent = function startContent(transport) {
       fail("PLAYER", "请等待当前视频媒体就绪。");
     }
     switch (data.action) {
-      case "analyze":
+      case "analyze": {
+        const warning = analysisConfirmation();
+        if (warning && data.manualConfirmed !== true && !confirm(warning)) {
+          message = "已取消分析；没有下载音轨或调用 AI。";
+          render();
+          break;
+        }
         if (!settings.hasKey || !settings.consent) {
           refresh(Boolean(settings.sharedRead), Boolean(state.asrRequired && settings.sharedRead));
         } else {
           analyze(Boolean(state.record), false);
         }
         break;
+      }
       case "refresh":
         refresh();
         break;

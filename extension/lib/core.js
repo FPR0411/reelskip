@@ -130,15 +130,11 @@ export async function normalize(videoInput, body, source = "bilibili:ai-zh") {
     previous = start;
     return { id: index + 1, from: start, to: end, content: cue.content.trim() };
   });
-  assert(
-    JSON.stringify(cues).length <= 120000,
-    "TOO_LONG",
-    "本版单次字幕上限为 12 万字符，请选择较短视频。",
-  );
   return {
     version: 1,
     video,
     cues,
+    transcriptCharacters: JSON.stringify(cues).length,
     source,
     video_key: `${video.bvid}:p${video.page}:${video.cid}`,
     transcript_sha256: await hash({ video, cues }),
@@ -523,6 +519,8 @@ export function publicRecord(record, source = record.source) {
     transcript_sha256: record.transcript_sha256,
     source,
     sharedSource: ["shared", "shared-cache"].includes(record.source),
+    manual: Boolean(record.manual),
+    feedbackAvailable: Boolean(record.manual && record.reportOriginal),
     summary: record.summary,
     segments: record.segments,
     // Outline mode only: the whole-video section list. Absent for ad-only records.

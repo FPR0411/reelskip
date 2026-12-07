@@ -8,7 +8,7 @@
 
 <div align="center">
 
-[安装](#安装) · [使用说明](docs/extension.md) · [更新日志](docs/releases/0.1.6.md)
+[官网](https://reelskip.stackferry.xyz) · [安装](#安装) · [使用说明](docs/extension.md) · [更新日志](docs/releases/0.1.6.1.md)
 
 </div>
 
@@ -18,7 +18,7 @@
 本项目只提供 Chrome 扩展一种形态：解压发布包后加载其中的 `extension/` 目录，或直接把仓库里的
 `extension/` 加载为未打包扩展。操作面板位于工具栏弹窗，设置页独立成页。
 
-当前源码：扩展 **0.1.6 beta**。
+当前源码：扩展 **0.1.6.1 B**。
 
 > **本项目仅供学习交流使用，请勿用于商业用途。** 广告识别由模型完成，存在误差；
 > 请配合「边界试听」与「撤销跳过」自行核对。
