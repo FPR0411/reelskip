@@ -1,4 +1,4 @@
-# Shared by the unpacked install and update entry points (Windows PowerShell 5.1+).
+﻿# Shared by the unpacked install and update entry points (Windows PowerShell 5.1+).
 function Get-ReelSkipVersion {
     param([string]$Dir)
     $path = Join-Path $Dir 'manifest.json'
@@ -30,7 +30,12 @@ function Expand-ReelSkipPackage {
     if ($Digest -eq 'sha256:cf22845fc8debda3197523b670d4ebb1693a88ffe28415dac12c8dd01e4e01fe') {
         throw 'This package is superseded. Use the page-confirmation hotfix or newer.'
     }
-    $hash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash
+    $stream = [System.IO.File]::OpenRead($ZipPath)
+    try {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { $hash = [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
     if ("sha256:$hash" -ne $Digest) { throw 'Downloaded ZIP failed SHA-256 verification.' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $Staging)

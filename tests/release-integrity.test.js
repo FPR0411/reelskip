@@ -36,7 +36,11 @@ New-Fixture $source $version
 if ($scenario -eq 'incomplete') { Remove-Item (Join-Path $source 'background.js') }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($source, $archive)
-$hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+$sha = [System.Security.Cryptography.SHA256]::Create()
+try { $hash = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($archive))).Replace('-', '').ToLowerInvariant() }
+finally { $sha.Dispose() }
+# Windows PowerShell spawned by pwsh in CI can lack this cmdlet.
+function Get-FileHash { throw 'Get-FileHash unavailable' }
 $digest = switch ($scenario) {
     'superseded' { 'sha256:cf22845fc8debda3197523b670d4ebb1693a88ffe28415dac12c8dd01e4e01fe' }
     'corrupt' { 'sha256:' + ('0' * 64) }
