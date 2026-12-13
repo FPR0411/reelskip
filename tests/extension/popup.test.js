@@ -381,3 +381,107 @@ test("popup exposes AI error reporting only for shared records and dispatches re
   await f.poll();
   assert.equal(f.get("report").disabled, true);
 });
+
+function nextPart() {
+  const state = sample();
+  state.video = { ...ref, page: 2, route: `${ref.bvid}:p2` };
+  state.record.video = { ...state.video, title: "第二集", duration: 100 };
+  state.recordToken = "second:1";
+  return state;
+}
+
+test("switching parts clears open subtitles and cannot export the first part with new markers", async () => {
+  const f = await setup({
+    handler: async (m) =>
+      m.action === "transcript"
+        ? {
+            ok: true,
+            data: {
+              video: ref,
+              source: "bilibili:zh",
+              cues: [{ from: 1, to: 2, content: "previous-part-only" }],
+            },
+          }
+        : undefined,
+  });
+  const downloads = [];
+  f.sandbox.Blob = class {
+    constructor(parts) {
+      downloads.push(parts.join(""));
+    }
+  };
+  f.sandbox.URL.createObjectURL = () => "blob:test";
+  f.sandbox.URL.revokeObjectURL = () => {};
+  await f.get("transcript-toggle").emit("click");
+  await flush();
+  assert.equal(f.get("transcript-list").children.length, 1);
+  f.setState(nextPart());
+  await f.poll();
+  await f.get("export-json").emit("click");
+  assert.equal(downloads.length, 1);
+  assert.doesNotMatch(downloads[0], /previous-part-only/);
+  assert.equal(f.get("transcript").hidden, true);
+  assert.equal(f.get("transcript-list").children.length, 0);
+});
+
+test("late playlist transcript cannot replace the new item's transcript", async () => {
+  const gate = deferred();
+  let calls = 0;
+  const f = await setup({
+    handler: async (m) => {
+      if (m.action !== "transcript") {
+        return;
+      }
+      calls++;
+      if (calls === 1) {
+        return gate.promise;
+      }
+      return {
+        ok: true,
+        data: {
+          video: nextPart().video,
+          source: "bilibili:zh",
+          cues: [{ from: 1, to: 2, content: "current" }],
+        },
+      };
+    },
+  });
+  await f.get("transcript-toggle").emit("click");
+  const state = nextPart();
+  state.video.route = `list:${ref.bvid}:202`;
+  f.setState(state);
+  await f.poll();
+  await f.get("transcript-toggle").emit("click");
+  await flush();
+  gate.resolve({ ok: true, data: { video: ref, source: "bilibili:zh", cues: [] } });
+  await flush();
+  assert.equal(calls, 2);
+  assert.equal(f.get("transcript-list").children.length, 1);
+});
+
+test("a correction draft cannot be submitted under another part's record token", async () => {
+  const f = await setup();
+  await f.get("edit").emit("click");
+  await f.get("correction-none").emit("click");
+  f.setState(nextPart());
+  await f.poll();
+  await f.get("correction-save").emit("click");
+  await flush();
+  assert.equal(
+    f.requests.some((m) => m.action === "edit"),
+    false,
+  );
+  assert.equal(f.get("correction").hidden, true);
+});
+
+test("a delayed correction reply does not restore a previous video after navigation", async () => {
+  const gate = deferred();
+  const f = await setup({ handler: async (m) => (m.action === "edit" ? gate.promise : undefined) });
+  await f.get("edit").emit("click");
+  await f.get("correction-save").emit("click");
+  f.setState(nextPart());
+  await f.poll();
+  gate.resolve({ ok: true, data: sample() });
+  await flush();
+  assert.equal(f.get("video-title").textContent, "第二集");
+});

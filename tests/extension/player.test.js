@@ -252,6 +252,16 @@ function fixture({
     requests,
     sandbox,
     control,
+    transcript: (route) =>
+      new Promise((resolve) => {
+        for (const listener of listeners) {
+          listener(
+            { type: "REELSKIP_CONTROL", action: "transcript", route },
+            { id: chrome.runtime.id, url: chrome.runtime.getURL("popup.html") },
+            resolve,
+          );
+        }
+      }),
     snapshot,
     markerCalls,
     setAnchors: (value) => {
@@ -1005,3 +1015,58 @@ test("SPA identity propagation retries are bounded and recover a transient sende
   assert.equal(failures, 3);
   assert.equal(g.host.dataset.state, "error");
 });
+
+test("late auto-skip toggle failures stay on their original part", async () => {
+  const gate = deferred();
+  const f = await ready({
+    handler: async (m) => (m.type === "SET_AUTO_SKIP" ? gate.promise : undefined),
+  });
+  f.button("开启自动跳过").click();
+  const second = sample();
+  second.video.page = 2;
+  f.setRecord(second);
+  f.location.href += "?p=2";
+  f.tick();
+  await flush();
+  gate.resolve({ ok: false, error: { code: "SENDER", message: "old part failure" } });
+  await flush();
+  assert.equal(f.snapshot().video.page, 2);
+  assert.equal(f.snapshot().stage, "ready");
+  assert.notEqual(f.host.dataset.errorCode, "SENDER");
+});
+
+for (const mode of ["before-poll", "return-to-part", "wrong-cid", "unchanged"]) {
+  test(`pending transcript stays bound to its video: ${mode}`, async () => {
+    const gate = deferred();
+    const f = await ready({
+      handler: async (m) => {
+        if (m.type === "TRANSCRIPT") {
+          return gate.promise;
+        }
+        if (m.type === "GET_PAGE_STATE") {
+          return { ok: true, data: { video: { ...m.video, cid: 42 }, record: sample() } };
+        }
+      },
+    });
+    const pending = f.transcript(f.snapshot().video.route);
+    const original = f.location.href;
+    if (mode === "before-poll" || mode === "return-to-part") {
+      f.location.href += "?p=2";
+    }
+    if (mode === "return-to-part") {
+      f.tick();
+      f.location.href = original;
+      f.tick();
+    }
+    gate.resolve({
+      ok: true,
+      data: { video: { ...ref, cid: mode === "wrong-cid" ? 43 : 42 }, cues: [] },
+    });
+    const result = await pending;
+    if (mode === "unchanged") {
+      assert.equal(result.ok, true);
+    } else {
+      assert.equal(result.error?.code, "SENDER");
+    }
+  });
+}

@@ -1245,3 +1245,103 @@ test("a manual edit drops its stale receipt so the next sweep resubmits", async 
   assert.equal(f.requests.length, 2);
   assert.equal(JSON.parse(f.requests[1].init.body).segments[0].brand, "改后品牌");
 });
+
+test("billed failure survives repeated automatic reloads but manual retry is immediate", async () => {
+  const settings = async () => ({ ...defaults, autoAnalyze: true });
+  const { service, db } = await fixture({ settings });
+  service.model.analyze = async () => {
+    throw new AppError("OUTPUT", "invalid result", { usage: { promptTokens: 123 } });
+  };
+  await assert.rejects(service.analyze(ref, { automatic: true }), { code: "OUTPUT" });
+  const next = await fixture({ db, settings });
+  for (let i = 0; i < 2; i++) {
+    const result = await next.service.analyze(ref, { automatic: true });
+    assert.equal(next.count.model, 0, "reload must not bill again");
+    assert.equal(result.job.stage, "retry-paused");
+    assert.match(result.notice, /手动/);
+  }
+  assert.equal((await db.stats()).apiCalls, 1);
+  const manual = await next.service.analyze(ref);
+  assert.ok(manual.record);
+  assert.equal(next.count.model, 1);
+  const cached = await next.service.analyze(ref, { automatic: true });
+  assert.equal(cached.job.stage, "cached");
+  assert.equal((await db.stats()).apiCalls, 2);
+});
+
+test("interrupted model call does not restart automatically after worker recovery", async () => {
+  const settings = async () => ({ ...defaults, autoAnalyze: true });
+  const { service, db, ctx } = await fixture({ settings });
+  // Snapshot the durable job as seen by a replacement worker, before any reply.
+  const recovered = database();
+  service.model.analyze = async () => {
+    await recovered.put("jobs", await db.get("jobs", service.route(ref)));
+    return { labels: labels(ctx) };
+  };
+  await service.analyze(ref);
+  await recovered.recoverJobs();
+  const next = await fixture({ db: recovered, settings });
+  const result = await next.service.analyze(ref, { automatic: true });
+  assert.equal(next.count.model, 0);
+  assert.equal(result.job.stage, "retry-paused");
+});
+
+test("automatic retry window expires without being extended by refresh", async (t) => {
+  const settings = async () => ({ ...defaults, autoAnalyze: true });
+  const { service, db } = await fixture({ settings });
+  const now = Date.now();
+  const clock = t.mock.method(Date, "now", () => now);
+  service.model.analyze = async () => {
+    throw new AppError("NETWORK", "timeout");
+  };
+  await assert.rejects(service.analyze(ref), { code: "NETWORK" });
+  const next = await fixture({ db, settings });
+  clock.mock.mockImplementation(() => now + 599_999);
+  assert.equal((await next.service.analyze(ref, { automatic: true })).job.stage, "retry-paused");
+  clock.mock.mockImplementation(() => now + 600_000);
+  assert.ok((await next.service.analyze(ref, { automatic: true })).record);
+  assert.equal(next.count.model, 1);
+});
+
+test("an automatic request and repeated manual clicks share one model call", async () => {
+  const settings = async () => ({ ...defaults, autoAnalyze: true });
+  const { service, count, db } = await fixture({ settings });
+  const first = service.analyze(ref, { automatic: true });
+  const manual = service.analyze(ref);
+  const forced = service.analyze(ref, { force: true });
+  const results = await Promise.all([first, manual, forced]);
+  assert.ok(results.every((item) => item.record && item.job.id === results[0].job.id));
+  assert.equal(count.model, 1);
+  assert.equal((await db.stats()).apiCalls, 1);
+});
+
+test("failed consent preflight does not pause a later authorized automatic request", async () => {
+  let consent = false;
+  const settings = async () => ({ ...defaults, autoAnalyze: true, consent });
+  const { service, count } = await fixture({ settings });
+  await assert.rejects(service.analyze(ref, { automatic: true }), { code: "CONSENT" });
+  consent = true;
+  assert.ok((await service.analyze(ref, { automatic: true })).record);
+  assert.equal(count.model, 1);
+});
+
+test("changed subtitles can run without removing the previous transcript retry guard", async () => {
+  const settings = async () => ({ ...defaults, autoAnalyze: true });
+  const { service, db, ctx } = await fixture({ settings });
+  service.model.analyze = async () => {
+    throw new AppError("NETWORK", "timeout");
+  };
+  await assert.rejects(service.analyze(ref), { code: "NETWORK" });
+  const changed = { ...ctx, transcript_sha256: "b".repeat(64) };
+  const next = await fixture({
+    db,
+    settings,
+    bili: { load: async () => changed },
+    model: { analyze: async () => ({ labels: labels(changed) }) },
+  });
+  assert.ok((await next.service.analyze(ref, { automatic: true })).record);
+  const original = await fixture({ db, settings });
+  const retry = await original.service.analyze(ref, { automatic: true });
+  assert.equal(retry.job.stage, "retry-paused");
+  assert.equal((await db.stats()).apiCalls, 2);
+});

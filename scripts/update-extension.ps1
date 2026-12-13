@@ -6,8 +6,8 @@
     适用于以「加载已解压的扩展程序」方式安装的场景（Tabbit / Chrome 都是这条路）。
     脚本依次完成：
       1. 读取指定仓库的 Release 列表（含预发布），找到稳定命名的 reelskip-extension.zip 资产；
-      2. 下载并校验压缩包内包含 manifest.json；
-      3. 备份当前安装目录，再把新文件解压覆盖进去；
+      2. 核对 GitHub SHA-256，检查清单和版本，拒绝降级；
+      3. 同盘暂存后备份旧目录并切换，切换失败尝试恢复；
       4. 打印更新前后的版本号，并提示到扩展管理页点「重新加载」。
     公开仓库可匿名下载；私有仓库需要只读令牌，按下方顺序解析。
 
@@ -35,6 +35,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'extension-package.ps1')
 $projectRoot = Split-Path -Parent $PSScriptRoot
 
 function Resolve-Token {
@@ -55,20 +56,15 @@ function Get-Headers {
     return $headers
 }
 
-function Read-ManifestVersion {
-    param([string]$Dir)
-    $manifestPath = Join-Path $Dir "manifest.json"
-    if (-not (Test-Path -LiteralPath $manifestPath)) { return $null }
-    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    return $manifest.version
-}
-
 $tokenValue = Resolve-Token -Explicit $Token -Root $projectRoot
 $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases" -Headers (Get-Headers -TokenValue $tokenValue) -Method Get
 if (-not $releases) { throw "没有找到任何 Release。" }
 
 $target = $null
-foreach ($release in $releases) {
+# GitHub can list an older version tag before a newer hotfix.
+$published = $releases | Where-Object { -not $_.draft -and $_.published_at } |
+    Sort-Object { [DateTimeOffset]$_.published_at } -Descending
+foreach ($release in $published) {
     $asset = @($release.assets | Where-Object { $_.name -eq $AssetName }) | Select-Object -First 1
     if ($asset) {
         $target = [pscustomobject]@{ Release = $release; Asset = $asset }
@@ -77,7 +73,7 @@ foreach ($release in $releases) {
 }
 if (-not $target) { throw "最近的 Release 里没有名为 $AssetName 的资产。" }
 
-$currentVersion = Read-ManifestVersion -Dir $InstallDir
+$currentVersion = if (Test-Path -LiteralPath $InstallDir) { Get-ReelSkipVersion $InstallDir }
 $releaseTag = $target.Release.tag_name
 Write-Output "最新版本：$releaseTag（资产 $AssetName，$($target.Asset.size) 字节）"
 Write-Output "当前安装：$(if ($currentVersion) { $currentVersion } else { '（未安装）' })"
@@ -89,32 +85,16 @@ if ($DryRun) {
 $tempRoot = Join-Path $env:TEMP ("reelskip-update-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 try {
-    $zipPath = Join-Path $tempRoot $AssetName
+    $zipPath = Join-Path $tempRoot 'extension.zip'
     # 私有仓库的 browser_download_url 需要登录 Cookie，改用 API 资产端点 + octet-stream 才能带令牌下载。
     $downloadUrl = "https://api.github.com/repos/$Repo/releases/assets/$($target.Asset.id)"
     $downloadHeaders = @{ "User-Agent" = "reelskip-updater"; Accept = "application/octet-stream" }
     if ($tokenValue) { $downloadHeaders["Authorization"] = "token $tokenValue" }
     Invoke-WebRequest -Uri $downloadUrl -Headers $downloadHeaders -OutFile $zipPath -UseBasicParsing -MaximumRedirection 10
 
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
-    try {
-        if ($null -eq $zip.GetEntry("manifest.json")) { throw "下载的扩展包缺少 manifest.json。" }
-    } finally { $zip.Dispose() }
-
-    $staging = Join-Path $tempRoot "staging"
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $staging)
-    $newVersion = Read-ManifestVersion -Dir $staging
-
-    if (Test-Path -LiteralPath $InstallDir) {
-        $backup = "$InstallDir.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-        Copy-Item -LiteralPath $InstallDir -Destination $backup -Recurse -Force
-        Write-Output "已备份原目录：$backup"
-        Get-ChildItem -LiteralPath $InstallDir -Force | Remove-Item -Recurse -Force
-    } else {
-        New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
-    }
-    Copy-Item -Path (Join-Path $staging "*") -Destination $InstallDir -Recurse -Force
+    $staging = Join-Path $tempRoot 'staging'
+    $newVersion = Expand-ReelSkipPackage -ZipPath $zipPath -Digest $target.Asset.digest -Staging $staging
+    Publish-ReelSkipDirectory -Staging $staging -InstallDir $InstallDir -Version $newVersion -Update
     Write-Output "已更新到 $newVersion：$InstallDir"
     Write-Output "下一步：打开扩展管理页（chrome://extensions 或 Tabbit 的扩展页），点击 ReelSkip 的「重新加载」，再刷新视频页。"
 } finally {

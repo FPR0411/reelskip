@@ -24,6 +24,30 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
   let draft = [];
   let transcriptOpen = false;
   let transcriptData = null;
+  let transcriptRequest = 0;
+  let editSession = 0;
+  // A panel can outlive several SPA navigations. Ordinary polling must preserve
+  // draft edits, but neither edits nor exported cues belong to the next record.
+  function setCurrent(next) {
+    if (
+      current?.video?.route !== next?.video?.route ||
+      current?.video?.cid !== next?.video?.cid ||
+      current?.recordToken !== next?.recordToken
+    ) {
+      transcriptRequest++;
+      transcriptOpen = false;
+      transcriptData = null;
+      $("transcript-list").replaceChildren();
+      $("transcript-status").textContent = "";
+      editSession++;
+      editing = false;
+      draft = [];
+      $("correction-list").replaceChildren();
+      $("correction-status").textContent = "";
+      recordRendered = "";
+    }
+    current = next;
+  }
   // Mirror timeline.js so the cards and the progress bar agree on colour meaning.
   const segmentColor = (segment) => {
     if (segment.manual) {
@@ -259,15 +283,24 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     }
   }
   async function toggleTranscript() {
+    const request = ++transcriptRequest;
     transcriptOpen = !transcriptOpen;
     if (transcriptOpen && !transcriptData) {
       $("transcript").hidden = false;
       $("transcript-list").replaceChildren();
       $("transcript-status").textContent = "正在读取字幕…";
       try {
-        transcriptData = await page("transcript");
+        const data = await page("transcript");
+        if (disposed || request !== transcriptRequest) {
+          return;
+        }
+        transcriptData = data;
       } catch (error) {
+        if (disposed || request !== transcriptRequest) {
+          return;
+        }
         $("transcript-status").textContent = error.message;
+        return;
       }
     }
     render();
@@ -304,6 +337,7 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     if (!record) {
       return;
     }
+    editSession++;
     editing = true;
     draft = record.segments.map((segment) => ({
       start: Number(segment.start.toFixed(1)),
@@ -320,28 +354,37 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     renderCorrection();
   }
   function stopEditing() {
+    editSession++;
     editing = false;
     draft = [];
     renderCorrection();
   }
   async function saveCorrection() {
     const record = current?.record;
-    if (!record) {
+    if (!editing || !record || sending || current.busy) {
       return;
     }
+    const session = ++editSession;
+    epoch++;
     $("correction-status").textContent = "正在保存…";
     try {
       const result = await page("edit", undefined, {
         segments: draft,
         summary: record.summary,
       });
-      current = result;
+      if (disposed || session !== editSession) {
+        return;
+      }
+      epoch++;
+      setCurrent(result);
       recordRendered = "";
       editing = false;
       draft = [];
       problem = "";
     } catch (error) {
-      $("correction-status").textContent = error.message;
+      if (!disposed && session === editSession) {
+        $("correction-status").textContent = error.message;
+      }
       return;
     }
     render();
@@ -470,12 +513,12 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     try {
       const result = await page("state");
       if (started === epoch) {
-        current = result;
+        setCurrent(result);
         problem = "";
       }
     } catch (error) {
       if (started === epoch) {
-        current = null;
+        setCurrent(null);
         problem = error.message;
       }
     } finally {
@@ -511,7 +554,7 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     problem = "";
     render();
     try {
-      current = await page(action, index, extra);
+      setCurrent(await page(action, index, extra));
     } catch (error) {
       problem = error.message;
     } finally {

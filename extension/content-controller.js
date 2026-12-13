@@ -262,9 +262,10 @@ globalThis.ReelSkipContent = function startContent(transport) {
     if (!ref) {
       return;
     }
+    const epoch = generation;
     const value = !settings.autoSkip;
     const previous = settings.autoSkip;
-    settings.autoSkip = value;
+    settings = { ...settings, autoSkip: value };
     if (value) {
       ignored.clear();
       completed.clear();
@@ -272,9 +273,16 @@ globalThis.ReelSkipContent = function startContent(transport) {
     }
     render();
     try {
-      settings = await send({ type: "SET_AUTO_SKIP", video: ref, enabled: value });
+      const saved = await send({ type: "SET_AUTO_SKIP", video: ref, enabled: value });
+      if (epoch !== generation) {
+        return;
+      }
+      settings = saved;
       settingsReady = true;
     } catch (error) {
+      if (epoch !== generation) {
+        return;
+      }
       settings.autoSkip = previous;
       showError(error);
     }
@@ -639,10 +647,22 @@ globalThis.ReelSkipContent = function startContent(transport) {
     if (data.action === "transcript") {
       // Read-only: fetch cached subtitle/ASR cues for viewing and export. Runs
       // without a record so users can inspect the transcript before analysis.
-      return (async () => ({
-        video: ref,
-        ...(await send({ type: "TRANSCRIPT", video: ref })),
-      }))();
+      const epoch = generation;
+      const target = ref;
+      return send({ type: "TRANSCRIPT", video: target }).then((result) => {
+        // URL changes can precede tick(); generation also catches A -> B -> A.
+        if (
+          epoch !== generation ||
+          P.parse(location.href)?.route !== target.route ||
+          ["bvid", "page", "cid"].some(
+            (key) =>
+              ref?.[key] !== undefined && ref[key] !== null && ref[key] !== result?.video?.[key],
+          )
+        ) {
+          fail("SENDER", "视频已切换，请重新读取当前视频的字幕。");
+        }
+        return result;
+      });
     }
     if (loading || analyzing || uploading) {
       fail("BUSY", "当前任务正在进行，请稍后操作。");
@@ -858,6 +878,7 @@ globalThis.ReelSkipContent = function startContent(transport) {
       seekIntent = null;
       externalSeek = false;
       timeline.clear();
+      delete host.dataset.errorCode;
       delete host.dataset.lastJump;
       delete host.dataset.lastAction;
       loading = false;

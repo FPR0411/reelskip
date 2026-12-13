@@ -27,6 +27,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'extension-package.ps1')
 $projectRoot = Split-Path -Parent $PSScriptRoot
 
 function Resolve-Token {
@@ -46,7 +47,10 @@ if ($tokenValue) { $headers["Authorization"] = "token $tokenValue" }
 
 $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases" -Headers $headers -Method Get
 $target = $null
-foreach ($release in $releases) {
+# GitHub can list an older version tag before a newer hotfix.
+$published = $releases | Where-Object { -not $_.draft -and $_.published_at } |
+    Sort-Object { [DateTimeOffset]$_.published_at } -Descending
+foreach ($release in $published) {
     $asset = @($release.assets | Where-Object { $_.name -eq $AssetName }) | Select-Object -First 1
     if ($asset) {
         $target = [pscustomobject]@{ Release = $release; Asset = $asset }
@@ -62,23 +66,17 @@ if (Test-Path -LiteralPath $InstallDir) {
 $tempRoot = Join-Path $env:TEMP ("reelskip-install-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 try {
-    $zipPath = Join-Path $tempRoot $AssetName
+    $zipPath = Join-Path $tempRoot 'extension.zip'
     # 私有仓库的 browser_download_url 需要登录 Cookie，改用 API 资产端点 + octet-stream 才能带令牌下载。
     $downloadUrl = "https://api.github.com/repos/$Repo/releases/assets/$($target.Asset.id)"
     $downloadHeaders = @{ "User-Agent" = "reelskip-installer"; Accept = "application/octet-stream" }
     if ($tokenValue) { $downloadHeaders["Authorization"] = "token $tokenValue" }
     Invoke-WebRequest -Uri $downloadUrl -Headers $downloadHeaders -OutFile $zipPath -UseBasicParsing -MaximumRedirection 10
 
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
-    try {
-        if ($null -eq $zip.GetEntry("manifest.json")) { throw "下载的扩展包缺少 manifest.json。" }
-    } finally { $zip.Dispose() }
-
-    New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $InstallDir)
-    $manifest = Get-Content -LiteralPath (Join-Path $InstallDir "manifest.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-    Write-Output "已安装 $($manifest.version)（$($target.Release.tag_name)）：$InstallDir"
+    $staging = Join-Path $tempRoot 'staging'
+    $newVersion = Expand-ReelSkipPackage -ZipPath $zipPath -Digest $target.Asset.digest -Staging $staging
+    Publish-ReelSkipDirectory -Staging $staging -InstallDir $InstallDir -Version $newVersion
+    Write-Output "已安装 $newVersion（$($target.Release.tag_name)）：$InstallDir"
     Write-Output "下一步：在浏览器打开 chrome://extensions，开启开发者模式，点「加载已解压的扩展程序」，选择上面的目录。"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue }

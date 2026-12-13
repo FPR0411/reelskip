@@ -26,6 +26,8 @@ import {
   hash,
 } from "./core.js";
 
+const AUTO_RETRY_PAUSE_MS = 10 * 60 * 1000;
+
 // Human facing name for the currently selected provider. A known preset keeps its
 // own label so progress text names whatever service the user configured; anything
 // else falls back to the model name the user typed.
@@ -756,7 +758,9 @@ export class AnalysisService {
   }
   async perform(input, { force = false, automatic = false, reportOriginal = null } = {}) {
     const route = this.route(input);
+    const previous = await this.db.get("jobs", route);
     const job = {
+      retryGuards: (previous?.retryGuards ?? []).filter((guard) => guard.until > Date.now()),
       route,
       id: crypto.randomUUID(),
       status: "running",
@@ -840,8 +844,33 @@ export class AnalysisService {
       assert(!automatic || settings.autoAnalyze, "CONSENT", "自动分析当前处于关闭状态。");
       const providerLabel = providerName(settings);
       const outline = Boolean(settings.outlineEnabled);
+      const requestKey = cacheKey(
+        context,
+        settings.apiModel || MODEL,
+        outline ? OUTLINE_PROMPT_VERSION : PROMPT_VERSION,
+      );
+      const guard = job.retryGuards.find((entry) => entry.key === requestKey);
+      const remaining = (guard?.until ?? 0) - Date.now();
+      if (automatic && remaining > 0) {
+        const minutes = Math.ceil(remaining / 60_000);
+        const notice = `上次识别未完成，可能已计费。为避免重复扣费，暂停自动识别约 ${minutes} 分钟。可手动重试。`;
+        await update({ status: "done", stage: "retry-paused", message: notice });
+        return {
+          ...this.contextInfo(context),
+          record: null,
+          notice,
+          job,
+          metrics: await this.metrics(context),
+        };
+      }
+      const otherGuards = job.retryGuards.filter((entry) => entry.key !== requestKey);
       const analysis = await this.withResource("model", async () => {
+        // Persist before sending: a terminated MV3 worker cannot run catch/finally.
         await update({
+          retryGuards: [
+            ...otherGuards,
+            { key: requestKey, until: Date.now() + AUTO_RETRY_PAUSE_MS },
+          ],
           stage: "model",
           message: outline
             ? `${providerLabel} 正在分段并识别广告…`
@@ -888,6 +917,7 @@ export class AnalysisService {
         record.reportOriginal = { ...reportOriginal };
       }
       await this.db.put("records", record);
+      job.retryGuards = otherGuards;
       await this.db.log({
         type: "analysis-done",
         route: context.video_key,
