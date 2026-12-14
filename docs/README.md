@@ -15,6 +15,7 @@
 - [模型输入输出精简方案与决策](compact-prompt-plan.md)
 - [本地语音识别接入设计](local-asr-integration.md)
 - [本地ASR试用说明](asr-trial.md)
+- [0.2.1 B 更新日志](releases/0.2.1.md)
 - [0.2.0 B 更新日志](releases/0.2.0.md) · [自动跳过离线对照](../prompt/experiments/offline-skip-review.md)
 - [0.1.7 B 更新日志](releases/0.1.7.md)
 - [0.1.6.1 B 更新日志](releases/0.1.6.1.md)

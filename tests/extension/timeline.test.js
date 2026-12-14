@@ -136,7 +136,7 @@ test("both timelines repaint review markers when only the threshold changes", ()
     for (const wrap of [f.main, f.mini]) {
       const markers = wrap.children[0].children;
       assert.match(markers[0].style.cssText, threshold === 0.9 ? /#f6bd60/ : /#f6a817/);
-      assert.match(markers[1].style.cssText, /#f6a817/);
+      assert.match(markers[1].style.cssText, /#f6bd60/);
     }
   }
 });

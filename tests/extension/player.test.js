@@ -464,22 +464,29 @@ test("extension preview -> opt-in -> auto skip -> undo -> cache refresh preserve
   assert.equal(f.host.dataset.lastAction, "undo");
 });
 for (const reviewReason of ["gap", "sparse"]) {
-  test(`review-only ${reviewReason} markers allow manual jumps but never automatic ones`, async () => {
+  test(`legacy ${reviewReason} flags do not prevent automatic skips on playback or seek`, async () => {
     const record = sample();
-    record.segments[0].reviewReason = reviewReason;
-    const f = await ready({ record, settings: { autoSkip: true } });
-    assert.equal(f.video.currentTime, 12);
+    Object.assign(record.segments[0], { reviewReason, confidence: 0.9 });
+    const settings = { autoSkip: true, confidenceThreshold: 0.9 };
+    const f = await ready({ record, settings });
+    assert.equal(f.video.currentTime, 20.05);
+    f.video.currentTime = 12;
     f.video.emit("seeking");
     f.video.emit("seeked");
-    assert.equal(f.video.currentTime, 12);
-    assert.match(f.snapshot().message, /仅标记/);
-    assert.equal(f.markerCalls.at(-1)[2].length, 1);
-    f.button("跳过当前广告").click();
     assert.equal(f.video.currentTime, 20.05);
+    const low = await ready({ record, settings: { ...settings, confidenceThreshold: 0.91 } });
+    assert.equal(low.video.currentTime, 12);
+    assert.match(low.snapshot().message, /评分未达/);
+    low.button("跳过当前广告").click();
+    assert.equal(low.video.currentTime, 20.05);
+    record.segments.push({ start: 30, end: 70, confidence: 1, brand: "second" });
+    const half = await ready({ record, settings });
+    assert.equal(half.video.currentTime, 12);
+    assert.match(half.snapshot().message, /全片一半/);
   });
 }
 
-test("manual corrections bypass subtitle review but still respect the user threshold", async () => {
+test("manual corrections still respect the user threshold", async () => {
   const record = sample();
   Object.assign(record.segments[0], { manual: true, reviewReason: "gap", confidence: 0.95 });
   const f = await ready({ record, settings: { autoSkip: true } });

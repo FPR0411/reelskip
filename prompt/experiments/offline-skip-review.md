@@ -26,6 +26,8 @@
 
 ## 离线复跑
 
+以上是 0.2.0 的历史结果，复现时请使用 [v0.2.0 标签](https://github.com/FPR0411/reelskip/tree/v0.2.0)。0.2.1 取消了字幕空档和覆盖率限制，14 个场景中自动跳过 12 段，误跳正文 68 秒，未跳过广告 30 秒，与 0.1.7 一致。
+
 在仓库根目录运行，无需 API Key、联网或本地语音模型。
 
 ```sh
@@ -36,7 +38,7 @@ node --test prompt/tests/offline-skip-review.test.js
 [脚本](offline-skip-review.mjs) 输出 JSON。`old` 固定 0.1.7 规则，`current` 直接执行当前检出的播放器。后续规则改动会改变 `current`。`rows` 列出每个场景的保护原因、自动跳过段数和两类损失。
 
 1. `timeline` 是合成字幕起止秒数，`predictions` 是首尾字幕编号（从 1 开始，包含两端）与置信度。默认整段一个候选，置信度 0.95。`ads` 单独定义应跳过的广告时间段。
-2. [validateLabels](../../extension/lib/core.js) 将候选编号绑定到时间轴并计算 `reviewReason`。旧版要求置信度至少 0.90，所有原始候选总时长小于视频一半。新版通过 Node `vm` 加载 [播放器](../../extension/player-core.js) 并调用 `ReelSkipPlayer.automatic`。非人工候选遇到至少 8 秒空档，或段长至少 15 秒且字幕覆盖不足 50% 时只提示。
+2. [validateLabels](../../extension/lib/core.js) 将候选编号绑定到时间轴，0.2.0 还会计算 `reviewReason`。旧版要求置信度至少 0.90，所有原始候选总时长小于视频一半。新版通过 Node `vm` 加载 [播放器](../../extension/player-core.js) 并调用 `ReelSkipPlayer.automatic`。仅 0.2.0 的非人工候选遇到至少 8 秒空档，或段长至少 15 秒且字幕覆盖不足 50% 时只提示。
 3. [intervalDiff](../data.js) 分别合并自动跳过区间与参考广告区间。`bodySkipSeconds` 计入已跳过但不属于广告的秒数，`adMissSeconds` 计入属于广告但未自动跳过的秒数。每段假设从起点经过一次，忽略播放延迟、拖动和撤销。
 
 [历史 1000 条社区评测](expanded-1000-json-v2-2026-10-02.md) 记录了旧实验的汇总和文件路径。本次本地检出缺少 `prompt/data/` 与 `prompt/runs/` 中配套的逐句字幕、模型结果和参考区间，无法逐条重算。这里仅检验固定候选上的播放决策，未重新评测模型识别能力。

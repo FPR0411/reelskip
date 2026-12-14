@@ -85,7 +85,7 @@ test("marker decisions follow threshold changes without replacing the record", a
   assert.equal(f.get("meter").children[0].style.background, "#f6bd60");
 });
 
-test("popup distinguishes insufficient subtitle coverage, long gaps and total duration", async () => {
+test("popup ignores legacy subtitle flags and retains total duration warnings", async () => {
   const f = await setup();
   const state = sample();
   state.recordToken = "review:1";
@@ -99,8 +99,8 @@ test("popup distinguishes insufficient subtitle coverage, long gaps and total du
   f.setState(state);
   await f.poll();
   const reason = (i) => f.get("segments").children[i].children[1].textContent;
-  assert.match(reason(0), /仅标记.*字幕空档/);
-  assert.match(reason(1), /仅标记.*字幕覆盖/);
+  assert.equal(reason(0), "测试广告");
+  assert.equal(reason(1), "测试广告");
   state.recordToken = "review:2";
   state.record.segments = [{ ...sample().record.segments[0], end: 60 }];
   await f.poll();

@@ -53,12 +53,6 @@
       );
     },
     review(record, segment, threshold = 0.9) {
-      if (!segment.manual && segment.reviewReason === "gap") {
-        return "字幕空档达到 8 秒，请先试听";
-      }
-      if (!segment.manual && segment.reviewReason === "sparse") {
-        return "字幕覆盖不足本段一半，请先试听";
-      }
       if (!Number.isFinite(segment.confidence) || !(segment.confidence >= threshold)) {
         return `评分未达阈值 ${threshold}`;
       }

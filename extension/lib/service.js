@@ -348,26 +348,9 @@ export class AnalysisService {
       const full = (b.cueCount > 0 ? 1 : 0) - (a.cueCount > 0 ? 1 : 0);
       return full !== 0 ? full : (b.createdAt || 0) - (a.createdAt || 0);
     });
-    let record = eligible[0];
+    const record = eligible[0];
     if (!Array.isArray(record.segments) || record.segments.length === 0) {
       return null;
-    }
-    // Exact shared hits can also arrive through this fast path. Rebuild derived
-    // review flags from the matching local transcript, never from server hints.
-    if (!record.manual && record.transcript_sha256 && record.cueCount > 0) {
-      try {
-        const route = this.route(id);
-        const saved = this.contexts.get(route) ?? (await this.db.get("contexts", route));
-        const context = saved?.context;
-        if (
-          context?.video_key === record.video_key &&
-          context?.transcript_sha256 === record.transcript_sha256
-        ) {
-          record = { ...record, ...validateLabels(context, record.labels) };
-        }
-      } catch {
-        // Old rows may no longer have a usable transcript. Keep their absolute bounds.
-      }
     }
     return {
       video: record.video,

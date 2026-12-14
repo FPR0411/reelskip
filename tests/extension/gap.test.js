@@ -15,15 +15,14 @@ async function fixture(ranges) {
   return { ctx, raw };
 }
 
-for (const [name, ranges, reason] of [
+for (const [name, ranges] of [
   [
-    "exact 8 second gap takes precedence",
+    "exact 8 second gap",
     [
       [0, 1.1],
       [9.1, 10],
       [16, 17],
     ],
-    "gap",
   ],
   [
     "just below 8 seconds",
@@ -31,7 +30,6 @@ for (const [name, ranges, reason] of [
       [0, 1],
       [8.999, 10],
     ],
-    undefined,
   ],
   [
     "nested cue cannot create a false gap",
@@ -40,7 +38,6 @@ for (const [name, ranges, reason] of [
       [1, 2],
       [11, 12],
     ],
-    undefined,
   ],
   [
     "15 second sparse union despite overlap",
@@ -50,7 +47,6 @@ for (const [name, ranges, reason] of [
       [8, 9],
       [13, 15],
     ],
-    "sparse",
   ],
   [
     "50 percent union",
@@ -59,7 +55,6 @@ for (const [name, ranges, reason] of [
       [8, 9.5],
       [13, 15],
     ],
-    undefined,
   ],
   [
     "short sparse segment",
@@ -68,19 +63,19 @@ for (const [name, ranges, reason] of [
       [7, 8],
       [14, 14.999],
     ],
-    undefined,
   ],
 ]) {
-  test(`subtitle review: ${name}`, async () => {
+  test(`subtitle layout does not block: ${name}`, async () => {
     const { ctx, raw } = await fixture(ranges);
     const result = validateLabels(ctx, raw);
-    assert.equal(result.segments[0].reviewReason, reason);
+    assert.equal(result.segments[0].reviewReason, undefined);
+    assert.equal(result.segments[0].end, Math.max(...ranges.map(([, end]) => end)));
     assert.equal(Object.hasOwn(raw.segments[0], "reviewReason"), false);
   });
 }
 
 for (const sharedRead of [false, true]) {
-  test(`review survives ${sharedRead ? "exact shared" : "model"} and local reads without changing labels`, async () => {
+  test(`no subtitle restriction on ${sharedRead ? "exact shared" : "model"} and local reads without changing labels`, async () => {
     const { ctx, raw } = await fixture([
       [1, 2],
       [10, 11],
@@ -94,18 +89,18 @@ for (const sharedRead of [false, true]) {
       shared: { lookup: async () => raw },
     });
     const first = sharedRead ? await service.prepare(ref) : await service.analyze(ref);
-    assert.equal(first.record.segments[0].reviewReason, "gap");
+    assert.equal(first.record.segments[0].reviewReason, undefined);
     const row = await db.get("records", first.record.key);
     assert.deepEqual(row.labels, raw);
     const cached = await service.prepare(ref);
     assert.equal(cached.record.source, "local-cache");
-    assert.equal(cached.record.segments[0].reviewReason, "gap");
+    assert.equal(cached.record.segments[0].reviewReason, undefined);
     const fresh = new AnalysisService({
       db,
       settings: async () => ({ ...defaults, sharedRead }),
       bili: { load: async () => ctx },
     });
-    assert.equal((await fresh.prepare(ref)).record.segments[0].reviewReason, "gap");
+    assert.equal((await fresh.prepare(ref)).record.segments[0].reviewReason, undefined);
   });
 }
 
@@ -116,6 +111,7 @@ test("local review leaves submission hashes and the wire schema unchanged", asyn
   ]);
   const client = new SharedClient();
   const record = new AnalysisService({ db: database() }).makeRecord(ctx, raw);
+  record.segments[0].reviewReason = "gap";
   const candidate = await client.candidate(record);
   delete record.segments[0].reviewReason;
   const baseline = await client.candidate(record);
@@ -125,7 +121,7 @@ test("local review leaves submission hashes and the wire schema unchanged", asyn
   assert.throws(() => validateLabels(ctx, raw), { code: "OUTPUT" });
 });
 
-test("old exact shared rows recover review only from a matching saved transcript", async () => {
+test("saved transcript never adds restrictions to shared rows", async () => {
   const { ctx, raw } = await fixture([
     [0, 1],
     [10, 12],
@@ -139,7 +135,7 @@ test("old exact shared rows recover review only from a matching saved transcript
   await db.put("contexts", { route, context: { ...ctx, transcript_sha256: "other" } });
   assert.equal((await service.localByVideo(ref)).record.segments[0].reviewReason, undefined);
   await db.put("contexts", { route, context: ctx });
-  assert.equal((await service.localByVideo(ref)).record.segments[0].reviewReason, "gap");
+  assert.equal((await service.localByVideo(ref)).record.segments[0].reviewReason, undefined);
 });
 
 test("manual corrections and BV-only server results do not inherit review flags", async () => {
