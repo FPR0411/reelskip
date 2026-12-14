@@ -47,6 +47,10 @@ function fixture() {
     getComputedStyle: (node) => ({ position: node.style.position || "static" }),
   };
   vm.createContext(sandbox);
+  vm.runInContext(
+    readFileSync(new URL("../../extension/player-core.js", import.meta.url), "utf8"),
+    sandbox,
+  );
   vm.runInContext(source, sandbox);
   const timeline = new sandbox.ReelSkipTimeline(document);
   const record = {
@@ -121,6 +125,20 @@ test("visible subset changes rebuild and remove layers without changing record i
   assert.equal(f.main.children.length, 0);
   f.timeline.sync(f.record, f.video, f.record.segments);
   assert.equal(f.main.children[0].children.length, 2);
+});
+
+test("both timelines repaint review markers when only the threshold changes", () => {
+  const f = fixture();
+  f.record.segments[0].confidence = 0.92;
+  f.record.segments.push({ start: 25, end: 44, confidence: 1, reviewReason: "gap" });
+  for (const threshold of [0.9, 0.95]) {
+    f.timeline.sync(f.record, f.video, f.record.segments, [], threshold);
+    for (const wrap of [f.main, f.mini]) {
+      const markers = wrap.children[0].children;
+      assert.match(markers[0].style.cssText, threshold === 0.9 ? /#f6bd60/ : /#f6a817/);
+      assert.match(markers[1].style.cssText, /#f6a817/);
+    }
+  }
 });
 
 test("marker colour encodes confidence and manual corrections", () => {

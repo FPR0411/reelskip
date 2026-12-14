@@ -463,6 +463,31 @@ test("extension preview -> opt-in -> auto skip -> undo -> cache refresh preserve
   assert.equal(f.video.currentTime, 12, "same record refresh keeps ignored segments");
   assert.equal(f.host.dataset.lastAction, "undo");
 });
+for (const reviewReason of ["gap", "sparse"]) {
+  test(`review-only ${reviewReason} markers allow manual jumps but never automatic ones`, async () => {
+    const record = sample();
+    record.segments[0].reviewReason = reviewReason;
+    const f = await ready({ record, settings: { autoSkip: true } });
+    assert.equal(f.video.currentTime, 12);
+    f.video.emit("seeking");
+    f.video.emit("seeked");
+    assert.equal(f.video.currentTime, 12);
+    assert.match(f.snapshot().message, /仅标记/);
+    assert.equal(f.markerCalls.at(-1)[2].length, 1);
+    f.button("跳过当前广告").click();
+    assert.equal(f.video.currentTime, 20.05);
+  });
+}
+
+test("manual corrections bypass subtitle review but still respect the user threshold", async () => {
+  const record = sample();
+  Object.assign(record.segments[0], { manual: true, reviewReason: "gap", confidence: 0.95 });
+  const f = await ready({ record, settings: { autoSkip: true } });
+  assert.equal(f.video.currentTime, 20.05);
+  const g = await ready({ record, settings: { autoSkip: true, confidenceThreshold: 0.96 } });
+  assert.equal(g.video.currentTime, 12);
+});
+
 test("automatic player honors pause, seeking, confidence and extreme coverage", async () => {
   const f = await ready();
   f.video.paused = true;

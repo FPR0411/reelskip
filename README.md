@@ -5,11 +5,11 @@
 <h1 align="center">ReelSkip</h1>
 
 <p align="center"><strong>在 B 站原生进度条上看见植入广告，想跳过时再跳。</strong></p>
-<p align="center">Chrome 120+ · Manifest V3 · 0.1.7 B</p>
+<p align="center">Chrome 120+ · Manifest V3 · 0.2.0 B</p>
 
 <div align="center">
 
-**[下载扩展 ZIP](https://github.com/FPR0411/reelskip/releases/download/v0.1.7/reelskip-extension.zip)** · [官网](https://reelskip.stackferry.xyz) · [安装](#安装) · [使用说明](docs/extension.md) · [更新日志](docs/releases/0.1.7.md)
+**[下载扩展 ZIP](https://github.com/FPR0411/reelskip/releases/download/v0.2.0/reelskip-extension.zip)** · [官网](https://reelskip.stackferry.xyz) · [安装](#安装) · [使用说明](docs/extension.md) · [更新日志](docs/releases/0.2.0.md)
 
 </div>
 
@@ -26,6 +26,10 @@ ReelSkip 标记的是 UP 主剪进视频里的口播、赞助和商品推广。�
 
 [打开示例视频](https://www.bilibili.com/video/BV117tb6hEd3/) · 在工具栏点开 ReelSkip，查看每段广告的时间和识别依据。
 
+**怎样看进度条？** 金色表示符合自动跳过条件，橙色表示仅标记，蓝色表示人工修正。打开面板就能看到原因，随时可以试听或手动跳过。
+
+从 0.2.0 起，有匹配字幕时，即使评分很高，片段中连续 8 秒没有字幕，或片段长达 15 秒且字幕覆盖不足一半，扩展也会保留这段内容。这样能减少误跳，也可能让你多看几秒无对白的广告。[查看离线对照与局限](prompt/experiments/offline-skip-review.md)
+
 ## 功能
 
 | 你想做什么               | 怎样使用                                                                                         |
@@ -41,7 +45,7 @@ ReelSkip 标记的是 UP 主剪进视频里的口播、赞助和商品推广。�
 
 ### Chrome 扩展
 
-1. 在 [GitHub Releases](https://github.com/FPR0411/reelskip/releases/tag/v0.1.7) 下载 **`reelskip-extension.zip`**，解压到固定目录。不要选 GitHub 自动生成的源码压缩包。
+1. 在 [GitHub Releases](https://github.com/FPR0411/reelskip/releases/tag/v0.2.0) 下载 **`reelskip-extension.zip`**，解压到固定目录。不要选 GitHub 自动生成的源码压缩包。
 2. 打开 `chrome://extensions`，开启「开发者模式」，点击「加载已解压的扩展程序」。
 3. 选择**直接包含 `manifest.json` 的目录**。如果你克隆了仓库，请选 `extension/`。日常使用不需要安装 Node.js。
 4. 在浏览器工具栏固定 ReelSkip，刷新已打开的 B 站视频页。点击扩展图标，查看标记来源和时间段。

@@ -570,8 +570,14 @@ globalThis.ReelSkipContent = function startContent(transport) {
     host.dataset.cacheSource = state.record?.source || "";
     host.dataset.subtitleSource = state.subtitleSource || "";
     host.dataset.video = ref?.route || "";
+    const review = segment && P.review(state.record, segment, settings.confidenceThreshold);
     const playback = segment
-      ? "当前广告：" + segment.brand + " · " + P.stamp(segment.start) + " → " + P.stamp(segment.end)
+      ? (review ? `仅标记 · ${review} · ` : "当前广告：") +
+        segment.brand +
+        " · " +
+        P.stamp(segment.start) +
+        " → " +
+        P.stamp(segment.end)
       : lastSkip
         ? "已跳过 " + (state.record?.segments[lastSkip.index]?.brand || "广告") + "，可撤销返回。"
         : "";
@@ -583,15 +589,20 @@ globalThis.ReelSkipContent = function startContent(transport) {
           : playback || message;
     // Every detected segment is drawn on the native progress bar so users can
     // see all candidate ads (not just those above the auto-skip threshold).
-    // Colour encodes confidence: gold = high, amber = below threshold (review),
-    // blue = manually corrected. Only auto-skip/undo still gate on the threshold.
+    // Gold = eligible, amber = review, blue = manual correction.
     const markerRecord = valid() ? state.record : null;
     const markerSegments = markerRecord
       ? markerRecord.segments.filter((item, index) => !ignored.has(index))
       : [];
     // Outline mode also draws one tick per section start, so the progress bar
     // doubles as a chapter list the user can click.
-    timeline.sync(markerRecord, video, markerSegments, markerRecord?.sections || []);
+    timeline.sync(
+      markerRecord,
+      video,
+      markerSegments,
+      markerRecord?.sections || [],
+      settings.confidenceThreshold,
+    );
     if (state.metrics) {
       host.dataset.apiCalls = String(state.metrics.apiCalls);
       host.dataset.cacheHits = String(state.metrics.cacheHits);

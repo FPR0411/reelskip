@@ -1,10 +1,5 @@
 (() => {
   "use strict";
-  // Two-tier marker colours keep the design language (gold ad ranges) while
-  // distinguishing AI high-confidence hits from borderline / manual corrections.
-  const GOLD = "#f6bd60";
-  const AMBER = "#f6a817";
-  const MANUAL = "#079ed1";
   // Outline sections get a neutral tick instead of a band: they mark where a
   // chapter starts, not a range to skip. Keep it off the gold/amber/blue scale.
   const SECTION = "#111827";
@@ -12,16 +7,6 @@
     const total = Math.max(0, Math.round(Number(seconds) || 0));
     const minutes = Math.floor(total / 60);
     return `${minutes}:${String(total % 60).padStart(2, "0")}`;
-  }
-  function markerColor(segment) {
-    if (segment.manual) {
-      return MANUAL;
-    }
-    const confidence = Number(segment.confidence);
-    if (Number.isFinite(confidence) && confidence < 0.9) {
-      return AMBER;
-    }
-    return GOLD;
   }
   class Timeline {
     constructor(doc = document, handlers = {}) {
@@ -41,7 +26,13 @@
         this.remove(wrap, entry);
       }
     }
-    sync(record, video, segments = record?.segments || [], sections = record?.sections || []) {
+    sync(
+      record,
+      video,
+      segments = record?.segments || [],
+      sections = record?.sections || [],
+      threshold = 0.9,
+    ) {
       const player = video?.closest(".bpx-player-container");
       const targets =
         record && (segments.length || sections.length) && player
@@ -75,7 +66,7 @@
           this.layers.set(wrap, entry);
         }
         // A settings/preview change can alter the visible subset of the same record.
-        const token = JSON.stringify([record.key, record.createdAt, segments, sections]);
+        const token = JSON.stringify([record.key, record.createdAt, segments, sections, threshold]);
         if (entry.token === token) {
           continue;
         }
@@ -93,7 +84,7 @@
           if (segment.manual) {
             marker.dataset.manual = "true";
           }
-          const color = markerColor(segment);
+          const color = globalThis.ReelSkipPlayer.markerColor(record, segment, threshold);
           marker.style.cssText = `position:absolute;top:0;height:100%;display:block;pointer-events:none;background:${color};box-shadow:inset 0 0 0 1px #8b580044`;
           marker.style.left = `${(segment.start / record.video.duration) * 100}%`;
           marker.style.width = `${((segment.end - segment.start) / record.video.duration) * 100}%`;

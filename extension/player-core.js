@@ -52,12 +52,27 @@
         (segment, index) => !ignored.has(index) && time >= segment.start && time < segment.end,
       );
     },
+    review(record, segment, threshold = 0.9) {
+      if (!segment.manual && segment.reviewReason === "gap") {
+        return "字幕空档达到 8 秒，请先试听";
+      }
+      if (!segment.manual && segment.reviewReason === "sparse") {
+        return "字幕覆盖不足本段一半，请先试听";
+      }
+      if (!Number.isFinite(segment.confidence) || !(segment.confidence >= threshold)) {
+        return `评分未达阈值 ${threshold}`;
+      }
+      const total = record.segments.reduce((sum, item) => sum + (item.end - item.start), 0);
+      return total < record.video.duration * 0.5 ? "" : "广告总时长达到全片一半";
+    },
     automatic(record, segment, threshold) {
-      return (
-        segment.confidence >= threshold &&
-        record.segments.reduce((sum, item) => sum + item.end - item.start, 0) <
-          record.video.duration * 0.5
-      );
+      return !api.review(record, segment, threshold);
+    },
+    markerColor(record, segment, threshold) {
+      if (segment.manual) {
+        return "#079ed1";
+      }
+      return api.automatic(record, segment, threshold) ? "#f6bd60" : "#f6a817";
     },
     sourceLabel(source, model) {
       if (source === "deepseek" && model && model !== "deepseek-flash") {

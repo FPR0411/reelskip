@@ -70,6 +70,43 @@ async function setup({ video = ref, handler } = {}) {
   };
 }
 
+test("marker decisions follow threshold changes without replacing the record", async () => {
+  const f = await setup();
+  const state = sample();
+  const reason = () => f.get("segments").children[0].children[1].textContent;
+  state.settings.confidenceThreshold = 0.99;
+  f.setState(state);
+  await f.poll();
+  assert.match(reason(), /仅标记.*0\.99/);
+  assert.equal(f.get("meter").children[0].style.background, "#f6a817");
+  state.settings.confidenceThreshold = 0.98;
+  await f.poll();
+  assert.doesNotMatch(reason(), /仅标记/);
+  assert.equal(f.get("meter").children[0].style.background, "#f6bd60");
+});
+
+test("popup distinguishes insufficient subtitle coverage, long gaps and total duration", async () => {
+  const f = await setup();
+  const state = sample();
+  state.recordToken = "review:1";
+  state.record.segments[0].reviewReason = "gap";
+  state.record.segments.push({
+    ...state.record.segments[0],
+    start: 30,
+    end: 46,
+    reviewReason: "sparse",
+  });
+  f.setState(state);
+  await f.poll();
+  const reason = (i) => f.get("segments").children[i].children[1].textContent;
+  assert.match(reason(0), /仅标记.*字幕空档/);
+  assert.match(reason(1), /仅标记.*字幕覆盖/);
+  state.recordToken = "review:2";
+  state.record.segments = [{ ...sample().record.segments[0], end: 60 }];
+  await f.poll();
+  assert.match(reason(0), /仅标记.*一半/);
+});
+
 test("empty popup explains the supported Bilibili playback page types", async () => {
   const f = await setup({ video: null });
   assert.match(f.get("video-title").textContent, /视频、播放列表或番剧集数页/);

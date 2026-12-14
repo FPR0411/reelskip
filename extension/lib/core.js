@@ -154,6 +154,30 @@ function exactKeys(value, expected) {
     Object.keys(value).sort().join("|") === [...expected].sort().join("|")
   );
 }
+// Normalized cues are sorted by start and rounded to milliseconds. Sweep their
+// union so nested/overlapping subtitles neither inflate coverage nor invent gaps.
+export function subtitleReviewReason(cues, first, last) {
+  if (!Array.isArray(cues) || !isId(first) || !isId(last) || first > last || last > cues.length) {
+    return undefined;
+  }
+  const start = Math.round(cues[first - 1].from * 1000);
+  let end = start;
+  let uncovered = 0;
+  let longest = 0;
+  for (let index = first - 1; index < last; index++) {
+    const cue = cues[index];
+    const gap = Math.max(0, Math.round(cue.from * 1000) - end);
+    longest = Math.max(longest, gap);
+    uncovered += gap;
+    end = Math.max(end, Math.round(cue.to * 1000));
+  }
+  if (longest >= 8000) {
+    return "gap";
+  }
+  const duration = end - start;
+  return duration >= 15000 && uncovered * 2 > duration ? "sparse" : undefined;
+}
+
 export function validateLabels(context, labels) {
   assert(
     exactKeys(labels, ["video_key", "transcript_sha256", "summary", "segments"]),
@@ -213,8 +237,10 @@ export function validateLabels(context, labels) {
       "广告时间段发生重叠或越界。",
     );
     previous = end;
+    const reviewReason = subtitleReviewReason(context.cues, first, last);
     return {
       ...segment,
+      ...(reviewReason ? { reviewReason } : {}),
       start,
       end,
       evidence_ids: [...new Set(evidence)],

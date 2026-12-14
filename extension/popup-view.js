@@ -48,21 +48,6 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     }
     current = next;
   }
-  // Mirror timeline.js so the cards and the progress bar agree on colour meaning.
-  const segmentColor = (segment) => {
-    if (segment.manual) {
-      return "#079ed1";
-    }
-    const confidence = Number(segment.confidence);
-    return Number.isFinite(confidence) && confidence < 0.9 ? "#f6a817" : "#f6bd60";
-  };
-  const confidenceLabel = (segment) => {
-    if (segment.manual) {
-      return "人工";
-    }
-    const confidence = Number(segment.confidence);
-    return Number.isFinite(confidence) && confidence < 0.9 ? "边界" : "高";
-  };
   function download(filename, text, mime) {
     const blob = new Blob([text], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -94,7 +79,8 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
     return result.data;
   }
   function renderRecords() {
-    const token = current?.recordToken || "none";
+    const threshold = current?.settings?.confidenceThreshold ?? 0.9;
+    const token = `${current?.recordToken || "none"}:${threshold}`;
     if (token === recordRendered) {
       return;
     }
@@ -109,7 +95,8 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
       return;
     }
     for (const [index, segment] of record.segments.entries()) {
-      const color = segmentColor(segment);
+      const review = P.review(record, segment, threshold);
+      const color = P.markerColor(record, segment, threshold);
       const mark = document.createElement("span");
       mark.className = "mark";
       mark.style.left = `${(segment.start / record.video.duration) * 100}%`;
@@ -124,12 +111,12 @@ globalThis.ReelSkipPopup = function mountPopup({ root, background, command, open
       title.textContent = `${P.stamp(segment.start)}–${P.stamp(segment.end)} · ${segment.brand} · ${segment.confidence.toFixed(2)}`;
       const tag = document.createElement("span");
       tag.className = "segment-tag";
-      tag.textContent = confidenceLabel(segment);
+      tag.textContent = segment.manual ? "人工" : review ? "待核对" : "可自动跳过";
       tag.style.background = color;
       title.append(" ", tag);
       const reason = document.createElement("p");
       reason.className = "reason";
-      reason.textContent = segment.reason;
+      reason.textContent = review ? `仅标记 · ${review}。${segment.reason}` : segment.reason;
       const actions = document.createElement("div");
       actions.className = "actions";
       for (const [action, label] of [
